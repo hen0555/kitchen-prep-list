@@ -5,6 +5,9 @@ service cloud.firestore {
     function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
     function manager() { return member() && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'manager'; }
     function pins() { return get(/databases/$(database)/documents/secret/pins).data; }
+    // Works whether the PINs were saved as text or as numbers.
+    function kpin() { return string(pins().kitchen).trim(); }
+    function mpin() { return string(pins().manager).trim(); }
 
     // The kitchen and manager PINs. Set them in the console; nobody can read them from the app.
     match /secret/{doc} { allow read, write: if false; }
@@ -13,9 +16,9 @@ service cloud.firestore {
     match /members/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.pin == pins().kitchen
+        && request.resource.data.pin == kpin()
         && (request.resource.data.role == 'cook'
-            || (request.resource.data.role == 'manager' && request.resource.data.mpin == pins().manager));
+            || (request.resource.data.role == 'manager' && request.resource.data.mpin == mpin()));
       allow update, delete: if false;
     }
 
