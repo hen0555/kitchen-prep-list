@@ -143,6 +143,23 @@ dialog::backdrop{background:#120a0cb0}
 .wk .cur i{background:var(--mar)}
 .wk .cur{color:var(--ink);font-weight:600}
 .recipe{white-space:pre-wrap;background:var(--sf);border-radius:12px;padding:14px;margin:0;font-size:16px}
+.recipe.rc{white-space:normal}
+.rc p{margin:0 0 6px;white-space:pre-wrap}.rc h4{font:700 19px "Barlow Condensed";text-transform:uppercase;letter-spacing:.02em;margin:10px 0 6px;color:var(--mar)}.rc h4:first-child{margin-top:0}
+.rc .gap{height:6px}
+.rcp-ing{list-style:none;margin:0 0 8px;padding:0}
+.rcp-ing li{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--ln)}
+.rcp-ing li:last-child{border-bottom:0}
+.rcp-ing .q{font:700 19px "Barlow Condensed";background:var(--hl);color:var(--on);border-radius:6px;padding:1px 7px;justify-self:start}
+.rcp-ing .orig{color:var(--mute);font-size:13px;white-space:nowrap}
+.scale{border:2px solid var(--mar);border-radius:12px;padding:12px;margin-bottom:10px}
+.sc-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:17px}
+.sc-top b{font:700 24px "Barlow Condensed"}
+.sc-x{margin-left:auto;color:var(--mute);font-size:15px}
+.sc-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip.on{background:var(--mar);border-color:var(--mar);color:#fff}
+.sc-c{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--mute)}
+.sc-c input{width:64px;min-height:40px;border:1px solid var(--ln);background:var(--bg);border-radius:999px;text-align:center;font-size:16px}
+.sc-help{margin:8px 0 0;font-size:14px}
 video{width:100%;border-radius:12px;background:#000;max-height:360px}
 .fld{display:grid;gap:4px;margin:10px 0}
 .fld span{font-size:14px;color:var(--mute)}
@@ -202,6 +219,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
 .sample{font-size:13px;color:var(--mute);margin:20px 0 0}
 </style>
 <script src="firebase-config.js"></script>
+<script src="recipes.js"></script>
 </head>
 <body>
 <div class="top">
@@ -445,7 +463,7 @@ function stStats(st){
  for(const it of ITEMS)if(it.st===st){total++;const s=status(it);if(s==='done'||s==='ok')res++;if(s==='prep')prep++;if(s==='uncounted')unc++}
  return {total,res,prep,unc,pct:total?res/total:0};
 }
-const hasMedia=id=>{const d=S.items[id];return !!(d&&(d.recipe||d.video||d.link))};
+const hasMedia=id=>{const d=S.items[id];return !!(d&&(d.recipe||d.video||d.link))||!!(window.RECIPES||{})[id]};
 
 /* ---------- saving ---------- */
 const Q={};
@@ -679,6 +697,7 @@ function note(t){const n=$('note');n.textContent=t||'';n.classList.toggle('on',!
 
 /* ---------- item dialog ---------- */
 let draft=null;
+const RECIPE_TEMPLATE='Makes: 2 qt\nIngredients:\n2 cups mayonnaise\n1/4 cup sriracha\n1 tbsp sugar\nSteps:\n1. Whisk until smooth.\n2. Label, date and refrigerate.';
 function openItem(id,keepDraft){
  const it=IT[id];if(!it)return;openId=id;
  if(!keepDraft)draft=null;
@@ -703,34 +722,157 @@ function renderDialog(){
  <div class="btns"><button type="button" class="btn pri" id="dSaveDay" ${S.readOnly?'disabled':''}>Save count details</button><button type="button" class="btn hl" id="dUrgent" ${S.readOnly?'disabled':''}>Flag urgent to team</button><button type="button" class="btn" data-ask="${it.id}" ${S.readOnly?'disabled':''}>Ask someone to prep this</button></div>
  <h3>Recipe</h3>`;
  if(editing){
-  h+=`<div class="fld"><span>Recipe: ingredients, amounts, steps</span><textarea id="eRecipe">${esc(draft.recipe)}</textarea></div>
+  h+=`<div class="fld"><span>Recipe. To make it scale, start with a "Makes:" line, then one ingredient per line with the amount first.</span><textarea id="eRecipe" placeholder="${esc(RECIPE_TEMPLATE)}">${esc(draft.recipe)}</textarea></div>
   <div class="fld"><span>Video link (YouTube, Drive and so on; must start with https://)</span><input id="eLink" type="url" value="${esc(draft.link)}" placeholder="https://"></div>
   ${assets?`<div class="fld"><span>Or upload a video (up to 32 MB)</span><input id="eFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*"></div>`:''}
   ${d.video?`<div class="btns"><button type="button" class="btn" id="eRmVid">Remove uploaded video</button></div>`:''}
   <h3>Pars</h3><div class="pars">${[0,1,2,3,4,5,6].map(k=>`<label>${SHORT[k]}<input id="eP${k}" inputmode="decimal" value="${esc(draft.par[k])}"></label>`).join('')}</div>
   <div class="btns"><button type="button" class="btn pri" id="eSave">Save recipe and pars</button><button type="button" class="btn" id="eCancel">Cancel</button></div><p class="muted" id="eMsg"></p>`;
  }else{
-  h+=d.recipe?`<pre class="recipe" id="dRecipe"></pre>`:`<p class="muted">No recipe saved yet.${S.canEdit?'':' A manager can add one.'}</p>`;
+  const rt=recipeOf(it.id);h+=rt?`<div id="dRcp">${recipeHtml(it,rt)}</div>`:`<p class="muted">No recipe saved yet.${S.canEdit?'':' A manager can add one.'}</p>`;
   h+=(vid||link)?`<h3>How-to video</h3>${vid}${link}`:'';
-  if(S.canEdit)h+=`<div class="btns"><button type="button" class="btn" id="eStart">${d.recipe||d.video||d.link?'Edit recipe, video and pars':'Add recipe, video or pars'}</button></div>`;
+  if(S.canEdit)h+=`<div class="btns"><button type="button" class="btn" id="eStart">${rt||d.video||d.link?'Edit recipe, video and pars':'Add recipe, video or pars'}</button></div>`;
  }
  $('dBody').innerHTML=h;
- const pr=$('dRecipe');if(pr)pr.textContent=d.recipe;
  upDialogToday();
 }
+function paintRecipe(keepFocus){
+ const el=$('dRcp');if(!el||!openId)return;const inp=$('scCustom'),had=keepFocus||document.activeElement===inp,pos=inp?.selectionStart;
+ if(!keepFocus&&had)return;
+ el.innerHTML=recipeHtml(IT[openId],recipeOf(openId));
+ if(had){const n=$('scCustom');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}
+}
 function upDialogToday(){
+ if(rScale.auto)paintRecipe();
  const el=$('dToday');if(!el)return;const it=IT[openId],c=countOf(it),n=needOf(it);
  el.innerHTML=`<div><span class="num">${fmt(parOf(it))}</span><small>par today</small></div><div><span class="num">${fmt(c.oh)}</span><small>on hand</small></div><div><span class="num">${n==null?'–':fmt(n)}</span><small>to prep (${esc(it.unit.toLowerCase())})</small></div>`;
 }
 const num=v=>{v=String(v??'').trim();if(v==='')return null;if(v.includes('/')){const [a,b]=v.split('/').map(parseFloat);return b?a/b:null}const n=parseFloat(v.replace(',','.'));return isNaN(n)||n<0?null:n};
+const recipeOf=id=>S.items[id]?.recipe||(window.RECIPES||{})[id]||'';
+/* ---------- recipe scaling ---------- */
+const FR={'½':1/2,'¼':1/4,'¾':3/4,'⅓':1/3,'⅔':2/3,'⅛':1/8,'⅜':3/8,'⅝':5/8,'⅞':7/8};
+const UNITS=(()=>{const u={},add=(names,k,f,c)=>names.split(' ').forEach(n=>u[n]={k,f,c});
+ add('tsp tsps teaspoon teaspoons t','vol',1,'tsp');add('tbsp tbsps tbs tbl tablespoon tablespoons T','vol',3,'tbsp');
+ add('floz','vol',6,'fl oz');add('cup cups c','vol',48,'cup');add('pt pts pint pints','vol',96,'pt');
+ add('qt qts quart quarts','vol',192,'qt');add('gal gals gallon gallons','vol',768,'gal');
+ add('ml milliliter milliliters','vol',0.202884,'ml');add('l liter liters litre litres','vol',202.884,'L');
+ add('g gram grams','wt',1,'g');add('kg kgs kilogram kilograms','wt',1000,'kg');
+ add('oz ounce ounces','wt',28.3495,'oz');add('lb lbs pound pounds #','wt',453.592,'lb');
+ add('each ea pc pcs piece pieces','cnt',1,'each');add('recipe recipes batch batches','batch',1,'batch');
+ return u})();
+const unitOf=w=>{if(!w)return null;return UNITS[w]||UNITS[w.toLowerCase()]||null};
+const QRE=/^(?:(\d+)\s+(\d+)\s*\/\s*(\d+)|(\d+)\s*\/\s*(\d+)|(\d+(?:[.,]\d+)?)?(?:\s*([½¼¾⅓⅔⅛⅜⅝⅞]))?)/;
+function qval(m){if(m[1])return +m[1]+m[2]/m[3];if(m[4])return m[5]>0?m[4]/m[5]:null;if(!m[6]&&!m[7])return null;return (m[6]?parseFloat(m[6].replace(',','.')):0)+(m[7]?FR[m[7]]:0)}
+function readQty(s){
+ s=s.replace(/^\s*[-•*]\s*/,'');
+ let m=QRE.exec(s);const q=qval(m);if(q==null)return null;
+ let rest=s.slice(m[0].length),q2=null;
+ const r=/^\s*(?:-|–|to)\s*/.exec(rest);
+ if(r){const m2=QRE.exec(rest.slice(r[0].length)),v=qval(m2);if(v!=null){q2=v;rest=rest.slice(r[0].length+m2[0].length)}}
+ let unit=null;const um=/^\s*(fl\.?\s*oz\.?|[a-zA-Z]+\.?|#)(?![a-zA-Z])/.exec(rest);
+ if(um){const u=unitOf(um[1].replace(/[\s.]/g,''));if(u){unit=u;rest=rest.slice(um[0].length)}}
+ if(!unit&&rest&&!/^\s/.test(rest))return null;
+ return {q,q2,unit,rest:rest.replace(/^\s*(of\s+)?/,'').trim()};
+}
+const HEAD=/^\s*(ingredients?|steps?|method|directions?|procedure|instructions?|notes?)\s*:?\s*$/i;
+function parseRecipe(text){
+ const out=[];let makes=null,mode='auto';
+ for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
+  const ln=raw.trim();if(!ln){out.push({blank:true});continue}
+  const mk=/^(makes|yields?|batch size)\s*:?\s*(.+)$/i.exec(ln);
+  if(mk&&!makes){makes=Object.assign({raw:mk[2]},readQty(mk[2])||{});continue}
+  const h=HEAD.exec(ln);if(h){mode=/ingredient/i.test(h[1])?'ing':'text';out.push({head:ln.replace(/:\s*$/,'')});continue}
+  if(mode!=='text'&&!/^\d+\s*[.)]\s/.test(ln)){const q=readQty(ln);if(q&&q.q>0&&(q.unit||q.rest)){out.push(Object.assign({ing:true},q));continue}}
+  out.push({text:ln});
+ }
+ return {makes,lines:out,n:out.filter(l=>l.ing).length};
+}
+const unitKey=s=>String(s||'').toLowerCase().replace(/\./g,'').replace(/\s+/g,' ').trim().replace(/s$/,'');
+const itemUnit=it=>{const w=unitKey(it.unit);return w==='fl oz'?UNITS.floz:unitOf(w)||unitOf(w+'s')};
+function autoFactor(it,R){
+ const need=needOf(it);if(!need)return null;const iu=itemUnit(it),mk=R.makes;
+ if(iu&&iu.k==='batch')return need;
+ if(!mk||!mk.q)return null;
+ if(mk.unit&&iu&&mk.unit.k===iu.k)return need*iu.f/(mk.q*mk.unit.f);
+ const mu=unitKey(mk.unit?mk.unit.c:mk.rest),ik=unitKey(it.unit);
+ return mu&&(mu===ik||mu+'s'===ik||mu===ik+'s')?need/mk.q:null;
+}
+const FRACS=[[0,''],[1/8,'1/8'],[1/4,'1/4'],[1/3,'1/3'],[3/8,'3/8'],[1/2,'1/2'],[5/8,'5/8'],[2/3,'2/3'],[3/4,'3/4'],[7/8,'7/8'],[1,'']];
+function fracRound(v){
+ if(v>=20)return [Math.round(v),String(Math.round(v))];
+ if(v>=8){const n=Math.round(v*2)/2;return [n,n%1?`${Math.floor(n)} 1/2`:String(n)]}
+ let w=Math.floor(v),f=v-w,best=null;
+ for(const fr of FRACS){if(w>=1&&/8/.test(fr[1]))continue;if(!best||Math.abs(f-fr[0])<Math.abs(f-best[0]))best=fr}
+ if(best[0]===1){w++;best=[0,'']}
+ if(!w&&!best[1])return v>0?[1/8,'1/8']:[0,'0'];
+ return [w+best[0],w&&best[1]?`${w} ${best[1]}`:best[1]||String(w)];
+}
+const fracStr=v=>fracRound(v)[1];
+const nice=v=>[4,3].some(d=>Math.abs(v-Math.round(v*d)/d)<=Math.max(.02*v,.01));
+const VOL=['gal','qt','cup','tbsp','tsp'],VMIN={gal:1,qt:1,cup:.25,tbsp:1,tsp:0};
+function volStr(t,oi,sub){
+ for(let i=0;i<oi;i++){const c=VOL[i],v=t/UNITS[c].f;if(v>=VMIN[c]&&nice(v)&&!/8/.test(fracStr(v)))return `${fracStr(v)} ${c}`}
+ for(let i=oi;i<VOL.length;i++){
+  const c=VOL[i],f=UNITS[c].f,v=t/f;if(v<VMIN[c]&&c!=='tsp')continue;
+  if(c==='tsp')return `${fracStr(v)} tsp`;
+  const [rv,rs]=c==='tbsp'?[Math.max(.5,Math.round(v*2)/2),fracStr(Math.max(.5,Math.round(v*2)/2))]:fracRound(v);
+  if(Math.abs(rv-v)/v<=(c==="tbsp"||sub?.1:.04)&&(c==='tbsp'||!/8/.test(rs)))return `${rs} ${c}`;
+  const bases=c==='tbsp'?[Math.floor(v)]:c==='cup'?[Math.floor(v*4)/4,Math.floor(v*3)/3]:[Math.floor(v*4)/4];
+  let best=null;for(const bs of bases){if(bs<=0)continue;const remT=(v-bs)*f/3,err=Math.abs(remT-Math.round(remT*2)/2);if(!best||err<best[1]-1e-9)best=[bs,err]}
+  if(best){const rem=t-best[0]*f;if(rem>=1/8)return `${fracStr(best[0])} ${c} + ${volStr(rem,i+1,1)}`;return `${fracStr(best[0])} ${c}`}
+  return `${rs} ${c}`;
+ }
+}
+function amountStr(q,u){
+ if(!u)return fracStr(q);
+ if(u.c==='g'||u.c==='kg'){const g=q*u.f;return g>=1000?`${Math.round(g/10)/100} kg`:`${g>=100?Math.round(g/5)*5:Math.round(g)} g`}
+ if(u.c==='ml'||u.c==='L'){const ml=q*u.f/UNITS.ml.f;return ml>=1000?`${Math.round(ml/10)/100} L`:`${Math.round(ml)} ml`}
+ if(u.k==='vol'&&VOL.includes(u.c))return volStr(q*u.f,VOL.indexOf(u.c));
+ if(u.k==='wt'){const oz=q*u.f/UNITS.oz.f;if(oz>=16&&nice(oz/16))return `${fracStr(oz/16)} lb`;return `${fracStr(oz)} oz`}
+ return `${fracStr(q)} ${u.c}`;
+}
+const cups=s=>s.replace(/(?<![\d/])(\d+)(?: (\d)\/(\d))? cup\b/g,(m,w,a,b)=>+w+(a?a/b:0)>1?m+'s':m);
+const asWritten=(q,u)=>u?(u.c==='g'||u.c==='kg'||u.c==='ml'||u.c==='L'?`${Math.round(q*100)/100} ${u.c}`:`${fracStr(q)} ${u.c}`):fracStr(q);
+function scaledAmt(l,f){return cups(scaledAmt0(l,f))}
+function scaledAmt0(l,f){
+ if(Math.abs(f-1)<1e-9)return l.q2==null?asWritten(l.q,l.unit):`${asWritten(l.q,null)}–${asWritten(l.q2,l.unit)}`;
+ const a=amountStr(l.q*f,l.unit);if(l.q2==null)return a;
+ const b=amountStr(l.q2*f,l.unit),ua=a.split(' ').pop(),ub=b.split(' ').pop();
+ return ua===ub&&l.unit?`${a.slice(0,-ua.length-1)}–${b}`:`${a}–${b}`;
+}
+let rScale={id:null,f:1,auto:true};
+const FACTORS=[[.5,'½×'],[1,'1×'],[1.5,'1½×'],[2,'2×'],[3,'3×']];
+const xStr=f=>String(Math.round(f*100)/100);
+function recipeHtml(it,text){
+ const R=parseRecipe(text);
+ if(!R.n)return `<pre class="recipe">${esc(text)}</pre>`;
+ const af=autoFactor(it,R);
+ if(rScale.id!==it.id)rScale={id:it.id,f:af||1,auto:!!af};
+ else if(rScale.auto)af?rScale.f=af:(rScale.auto=false);
+ const f=rScale.f,mk=R.makes;
+ const mks=mk?(mk.q?scaledAmt(mk,f)+(mk.unit&&mk.rest?' '+mk.rest:mk.unit?'':' '+mk.rest):mk.raw):'';
+ let h=`<div class="scale"><div class="sc-top">${mk?`Makes <b>${esc(mks)}</b>`:'<b>Scale this recipe</b>'}<span class="sc-x">${xStr(f)}× recipe</span></div>
+ <div class="sc-btns">${af?`<button type="button" class="chip${rScale.auto?' on':''}" data-scale="auto">Today's prep · ${esc(fmt(needOf(it)))} ${esc(it.unit.toLowerCase())}</button>`:''}${FACTORS.map(([v,l])=>`<button type="button" class="chip${!rScale.auto&&Math.abs(f-v)<1e-9?' on':''}" data-scale="${v}">${l}</button>`).join('')}<label class="sc-c">Other<input id="scCustom" inputmode="decimal" placeholder="×" value="${!rScale.auto&&!FACTORS.some(([v])=>Math.abs(f-v)<1e-9)?xStr(f):''}"></label></div>
+ ${!af&&!mk&&itemUnit(it)?.k!=='batch'?`<p class="muted sc-help">Add a line like "Makes: 2 qt" to this recipe and it will scale to today's prep by itself.</p>`:''}</div><div class="recipe rc">`;
+ let open=false;
+ for(const l of R.lines){
+  if(l.ing){if(!open){h+='<ul class="rcp-ing">';open=true}
+   h+=`<li><b class="q">${esc(scaledAmt(l,f))}</b><span>${esc(l.rest)}${Math.abs(f-1)>1e-9?` <small class="orig">was ${esc(scaledAmt(l,1))}</small>`:''}</span></li>`;continue}
+  if(open){h+='</ul>';open=false}
+  h+=l.head?`<h4>${esc(l.head)}</h4>`:l.blank?'<div class="gap"></div>':`<p>${esc(l.text)}</p>`;
+ }
+ if(open)h+='</ul>';
+ return h+'</div>';
+}
 
 $('dBody').addEventListener('click',async e=>{
  const t=e.target.closest('button');if(!t)return;
  const it=IT[openId];
  if(t.dataset.st){$('dlg').close();goStation(t.dataset.st);return}
+ if(t.dataset.scale){rScale=t.dataset.scale==='auto'?{id:it.id,f:rScale.f,auto:true}:{id:it.id,f:+t.dataset.scale,auto:false};paintRecipe();return}
  if(t.id==='dSaveDay'){setCount(it,{prep:num($('dPrep').value),note:$('dNote').value.trim().slice(0,80)});refresh();toast('Saved',it.name)}
  if(t.id==='dUrgent'){event({t:'urgent',item:it.id,st:it.st});toast('Flagged urgent','Everyone with the list open gets an alert.',true)}
- if(t.id==='eStart'){const d=S.items[it.id]||{};draft={recipe:d.recipe||'',link:d.link||'',par:[0,1,2,3,4,5,6].map(k=>fmt(parOf(it,k)))};renderDialog()}
+ if(t.id==='eStart'){const d=S.items[it.id]||{};draft={recipe:recipeOf(it.id),link:d.link||'',par:[0,1,2,3,4,5,6].map(k=>fmt(parOf(it,k)))};renderDialog()}
  if(t.id==='eCancel'){draft=null;renderDialog()}
  if(t.id==='eRmVid'){const v=S.items[it.id]?.video;saveItem(it.id,{video:null});if(v&&v.id&&assets){try{await assets.delete(v.id)}catch(err){}}renderDialog()}
  if(t.id==='eSave'){
@@ -748,7 +890,7 @@ $('dBody').addEventListener('click',async e=>{
   saveItem(it.id,obj);draft=null;renderDialog();toast('Recipe saved',it.name);
  }
 });
-$('dBody').addEventListener('input',e=>{if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
+$('dBody').addEventListener('input',e=>{if(e.target.id==='scCustom'){const v=num(e.target.value);if(v&&v>0&&v<=100){rScale={id:openId,f:v,auto:false};paintRecipe(true)}return}if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
 function saveItem(id,obj){S.items=Object.assign({},S.items,{[id]:Object.assign({},S.items[id]||{},obj)});patch(`items/${id}`,obj);refresh()}
 $('dClose').addEventListener('click',()=>$('dlg').close());
 $('dlg').addEventListener('close',()=>{openId=null;draft=null});
