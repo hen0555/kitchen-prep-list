@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    function manager() { return member() && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'manager'; }
+    function pins() { return get(/databases/$(database)/documents/secret/pins).data; }
+
+    // The kitchen and manager PINs. Set them in the console; nobody can read them from the app.
+    match /secret/{doc} { allow read, write: if false; }
+
+    // Joining: allowed only with the right PIN.
+    match /members/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.pin == pins().kitchen
+        && (request.resource.data.role == 'cook'
+            || (request.resource.data.role == 'manager' && request.resource.data.mpin == pins().manager));
+      allow update, delete: if false;
+    }
+
+    // Display names.
+    match /people/{uid} {
+      allow read: if member();
+      allow write: if member() && request.auth.uid == uid;
+    }
+
+    // Recipes, video links and pars: managers only.
+    match /items/{id} { allow read: if member(); allow write: if manager(); }
+    match /config/{id} { allow read: if member(); allow write: if manager(); }
+
+    // Daily counts, check-offs, alerts and requests: everyone who joined.
+    match /days/{date} {
+      allow read, write: if member();
+      match /stations/{station} { allow read, write: if member(); }
+    }
+  }
+}

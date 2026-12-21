@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prep list">
+<meta name="theme-color" content="#7b1e26">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Kitchen prep list</title>
+<meta name="claude:search" content="A shared kitchen prep list where cooks enter on-hand counts against daily pars and see how much of each item to prep, station by station. Sections can be marked complete to alert the rest of the team, items open to a recipe and how-to video, and a side panel suggests what to prep first. Styled like the printed prep sheets with maroon header bands and highlighter marks; also known as a par sheet or mise en place checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141113);--sf:light-dark(#f6f2f2,#1f1a1c);--ln:light-dark(#e6dddd,#352d30);
+--ink:light-dark(#1c1416,#f4eeee);--mute:light-dark(#6e6064,#ab9ea2);
+--mar:light-dark(#7b1e26,#61171e);--mar2:light-dark(#5e151c,#4a1016);
+--hl:#ffe14d;--pk:#ff78ba;--on:#1c1416}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.scroll{overflow-x:auto}
+.top{background:var(--mar);color:#fff}
+.in{max-width:1240px;margin:0 auto;padding:0 16px}
+.hd{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px;padding:20px 0 14px}
+.hd h1{font-size:clamp(34px,6vw,50px);letter-spacing:.2px}
+.hd .sub{color:#f3d9db;font-size:15px}
+.dn{display:flex;align-items:center;gap:6px;margin-left:auto}
+.dn button,.ib{min-width:44px;height:44px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;display:grid;place-items:center;padding:0 10px}
+.dn b{font-family:"Barlow Condensed";font-size:22px;min-width:9.5em;text-align:center}
+.dn .today{font-size:14px}
+.bell{position:relative}
+.bell i{position:absolute;top:-6px;right:-6px;background:var(--hl);color:var(--on);font:700 12px/20px Barlow;min-width:20px;border-radius:10px;font-style:normal;display:none}
+.bell i.on{display:block}
+.bar{height:10px;border-radius:5px;background:#ffffff30;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--hl);width:0;transition:width .4s}
+.tabs{display:flex;gap:6px;padding:14px 0 0}
+.tabs button{flex:none;border:0;border-radius:12px 12px 0 0;padding:10px 14px 9px;background:var(--mar2);color:#f6dfe1;text-align:left;min-width:150px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs b{display:block;font:700 19px/1.1 "Barlow Condensed"}
+.tabs small{font-size:13px;opacity:.85}
+.tabs .bar{height:5px;margin-top:6px;background:#00000025}
+.tabs button[aria-selected=true] .bar{background:var(--ln)}
+.tabs .bar>i{background:var(--pk)}
+.lay{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:18px 0 60px}
+@media(min-width:980px){.lay{grid-template-columns:minmax(0,1fr) 360px}.side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
+.sthd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:6px}
+.sthd h2{font-size:34px}
+.sthd span{color:var(--mute);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:14px;margin:4px 0 14px}
+.legend mark{padding:0 6px}
+.colh,.row{display:grid;grid-template-columns:minmax(0,1fr) 52px 78px 76px 50px;gap:8px;align-items:center}
+.colh{font-size:13px;color:var(--mute);padding:0 10px 4px;position:sticky;top:0;background:var(--bg);z-index:2}
+.colh span:not(:first-child){text-align:center}
+.sec{margin:0 0 22px;border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.sec>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--mar);color:#fff;padding:10px 12px}
+.sec h3{font-size:22px;margin-right:auto}
+.sec .ss{font-size:14px;color:#f3d9db}
+.mk{min-height:44px;border-radius:10px;border:0;padding:0 14px;background:#ffffff1f;color:#fff;font-weight:600}
+.mk.ready{background:var(--hl);color:var(--on)}
+.mk.arm{background:#fff;color:var(--mar)}
+.sec.done>header{background:linear-gradient(90deg,var(--mar) 0,var(--mar) 70%,#a32a55)}
+.sec.done .mk{background:#ffffff26}
+.row{padding:8px 10px;border-top:1px solid var(--ln);background:var(--bg)}
+.row:nth-child(even){background:var(--sf)}
+.nm{background:none;border:0;padding:4px 0;text-align:left;display:block;min-height:44px}
+.nm .t{font-weight:600;display:block;line-height:1.25}
+.nm .t::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;vertical-align:middle;background:transparent}
+.row.hasr .nm .t::after{background:var(--mar);box-shadow:0 0 0 2px var(--bg)}
+.nm .m{display:block;font-size:13px;color:var(--mute)}
+.nm .nt{color:var(--ink);font-weight:600}
+.par,.need,.oh{text-align:center}
+.par b,.need mark{font:700 22px/1 "Barlow Condensed"}
+.row small{display:block;font-size:13px;color:var(--mute);line-height:1.2}
+.oh input{width:100%;height:44px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);text-align:center;font:600 20px "Barlow Condensed";padding:0}
+.oh input:focus{border-color:var(--mar);box-shadow:0 0 0 3px #7b1e2640;outline:0}
+mark{background:none;color:inherit;padding:0 .18em;border-radius:3px}
+.row[data-s=prep] mark,.lg-y{background:linear-gradient(176deg,transparent 12%,var(--hl) 14%,var(--hl) 86%,transparent 88%);color:var(--on)}
+.row[data-s=done] mark,.lg-p{background:linear-gradient(176deg,transparent 12%,var(--pk) 14%,var(--pk) 86%,transparent 88%);color:var(--on)}
+.row[data-s=ok] mark,.row[data-s=uncounted] mark{color:var(--mute)}
+.row[data-s=done] .nm .t{text-decoration:line-through;text-decoration-color:var(--pk);text-decoration-thickness:3px}
+.chk{width:46px;height:46px;border-radius:12px;border:2px solid var(--ln);background:var(--bg);display:grid;place-items:center;padding:0;justify-self:center}
+.chk svg{width:24px;height:24px;fill:none;stroke:transparent;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.chk[aria-pressed=true]{background:var(--pk);border-color:var(--pk)}
+.chk[aria-pressed=true] svg{stroke:var(--on)}
+@media(max-width:560px){
+ .colh{display:none}
+ .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 50px;grid-template-areas:"n n n n" "p o d c";row-gap:4px}
+ .nm{grid-area:n;min-height:0}.par{grid-area:p}.oh{grid-area:o}.need{grid-area:d}.chk{grid-area:c}
+}
+.side details{border:1px solid var(--ln);border-radius:14px;margin-bottom:16px;background:var(--bg)}
+.side summary{cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:center;gap:8px;min-height:48px}
+.side summary::-webkit-details-marker{display:none}
+.side summary h2{font-size:24px;margin-right:auto}
+.side summary::after{content:"+";font:700 22px "Barlow Condensed";color:var(--mute)}
+.side details[open] summary::after{content:"–"}
+.cnt{background:var(--hl);color:var(--on);border-radius:10px;padding:0 8px;font-weight:700;font-size:14px}
+.rec{padding:12px 16px;border-top:1px solid var(--ln)}
+.rec h3{font-size:19px;margin-bottom:2px}
+.rec p{margin:0 0 8px;color:var(--mute);font-size:15px}
+.rec.hot h3{color:light-dark(#b0123f,#ff8fb8)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--ln);background:var(--sf);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px;text-align:left}
+.chip b{font-weight:600}
+.chip em{font-style:normal;background:var(--hl);color:var(--on);border-radius:6px;padding:0 5px;margin-left:4px;font-weight:600}
+.go{margin-top:4px;border:0;border-radius:10px;background:var(--mar);color:#fff;min-height:44px;padding:0 14px;font-weight:600}
+.feed{list-style:none;margin:0;padding:0 0 6px}
+.feed li{padding:10px 16px;border-top:1px solid var(--ln);display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;font-size:15px}
+.feed li time{display:block;color:var(--mute);font-size:13px}
+.feed .ic{width:22px;height:22px;border-radius:50%;background:var(--pk);margin-top:2px}
+.feed .ic.st{background:var(--mar)}.feed .ic.ur{background:var(--hl)}
+.empty{padding:12px 16px;color:var(--mute);font-size:15px;margin:0}
+.opt{display:flex;align-items:center;gap:10px;padding:8px 16px 14px;font-size:15px;color:var(--mute)}
+.opt input{width:20px;height:20px}
+.note{background:var(--hl);color:var(--on);padding:10px 16px;font-size:15px;display:none}
+.note.on{display:block}
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#120a0cb0}
+.dh{background:var(--mar);color:#fff;padding:18px 20px 14px;position:sticky;top:0;z-index:1}
+.dh h2{font-size:32px;padding-right:48px}
+.dh .x{position:absolute;top:12px;right:12px}
+.dh .m{color:#f3d9db;font-size:15px;margin-top:4px}
+.db{padding:16px 20px 22px}
+.db h3{font-size:22px;margin:18px 0 8px}
+.today3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.today3 div{background:var(--sf);border-radius:12px;padding:10px;text-align:center}
+.today3 .num{font-size:34px;display:block}
+.today3 small{color:var(--mute);font-size:13px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end;height:120px}
+.wk div{display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;font-size:13px;color:var(--mute)}
+.wk i{display:block;width:100%;max-width:40px;background:var(--ln);border-radius:6px 6px 2px 2px;margin:2px 0}
+.wk b{color:var(--ink);font:700 16px "Barlow Condensed"}
+.wk .cur i{background:var(--mar)}
+.wk .cur{color:var(--ink);font-weight:600}
+.recipe{white-space:pre-wrap;background:var(--sf);border-radius:12px;padding:14px;margin:0;font-size:16px}
+video{width:100%;border-radius:12px;background:#000;max-height:360px}
+.fld{display:grid;gap:4px;margin:10px 0}
+.fld span{font-size:14px;color:var(--mute)}
+.fld input,.fld textarea{width:100%;border:1px solid var(--ln);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+.fld textarea{min-height:180px;resize:vertical}
+.pars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pars label{display:grid;gap:2px;text-align:center;font-size:12px;color:var(--mute)}
+.pars input{width:100%;min-height:44px;border:1px solid var(--ln);background:var(--bg);border-radius:8px;text-align:center;font-size:16px;padding:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--mar);border-color:var(--mar);color:#fff}
+.btn.hl{background:var(--hl);border-color:var(--hl);color:var(--on)}
+.btn:disabled{opacity:.55;cursor:default}
+.muted{color:var(--mute);font-size:15px}
+.toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:min(460px,calc(100vw - 24px))}
+.toast{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;box-shadow:0 10px 30px #0005;font-size:15px;border-left:8px solid var(--pk);animation:tin .25s ease-out}
+.toast.ur{border-left-color:var(--hl)}
+.toast b{display:block;font:700 18px "Barlow Condensed"}
+@keyframes tin{from{transform:translateY(12px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:600px){.dn{margin-left:0;width:100%}.dn b{min-width:0;flex:1;font-size:19px}}
+@media(max-width:979px){.side{order:-1}}
+.by{display:block;font-size:13px;color:var(--mute)}
+.by:empty{display:none}
+.scanb{margin-left:auto;min-height:44px;border-radius:10px;border:0;background:var(--hl);color:var(--on);font-weight:600;padding:0 14px;display:inline-flex;align-items:center;gap:8px}
+.filebtn{display:inline-flex;align-items:center;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn:focus-within{outline:3px solid var(--hl);outline-offset:2px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.thumbs img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--ln)}
+.sr{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}
+.sr input[type=checkbox]{width:22px;height:22px;justify-self:center}
+.sr input[inputmode]{width:100%;min-height:44px;border:1px solid var(--ln);background:var(--bg);border-radius:10px;text-align:center;font:600 20px "Barlow Condensed"}
+.sr b{display:block}
+.sr small{display:block;color:var(--mute);font-size:13px}
+.cf{font-size:12px;font-weight:600;border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:middle}
+.cf.high{background:var(--pk);color:var(--on)}.cf.medium{background:var(--hl);color:var(--on)}.cf.low{background:var(--ln)}
+.askb{margin-left:auto;min-height:44px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);font-weight:600;padding:0 14px}
+.sthd .scanb{margin-left:auto}
+.req h3 span{color:inherit}
+.rq{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.rq li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center}
+.rq .lnk{background:none;border:0;padding:6px 0;text-align:left;font-weight:600;min-height:44px}
+.rq small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.rq em{font-style:normal;background:var(--hl);color:var(--on);border-radius:6px;padding:0 6px;font-weight:600}
+.rq li[data-s=done] .lnk{text-decoration:line-through;text-decoration-color:var(--pk);text-decoration-thickness:3px}
+.rq li[data-s=done] em{background:var(--pk)}
+.dis{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px;padding:0 4px;font-size:14px}
+.pad{padding:4px 16px 16px;margin:0}
+.ppl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.pp{border:1px solid var(--ln);background:var(--sf);border-radius:999px;padding:6px 14px;min-height:44px;font-weight:600}
+.pp[aria-pressed=true]{background:var(--mar);border-color:var(--mar);color:#fff}
+.pick{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln);min-height:48px;cursor:pointer}
+.pick input{width:22px;height:22px}
+.pick small{display:block;color:var(--mute);font-size:13px}
+.picks{max-height:320px;overflow:auto}
+.sample{font-size:13px;color:var(--mute);margin:20px 0 0}
+</style>
+<script src="firebase-config.js"></script>
+</head>
+<body>
+<div class="top">
+ <div class="in">
+  <div class="hd">
+   <div>
+    <h1>Prep list</h1>
+    <div class="sub"><span id="who">Count it, prep it, check it off.</span> <button type="button" id="switchUser" class="dis" style="color:#f3d9db" hidden>Switch user</button></div>
+   </div>
+   <div class="dn">
+    <button type="button" id="prev" aria-label="Previous day">‹</button>
+    <b id="dlabel">Today</b>
+    <button type="button" id="next" aria-label="Next day">›</button>
+    <button type="button" id="today" class="today">Today</button>
+    <button type="button" id="bell" class="ib bell" aria-label="Team activity"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><i id="unread">0</i></button>
+   </div>
+  </div>
+  <div class="bar" aria-hidden="true" style="margin-top:4px"><i id="allbar"></i></div>
+  <div class="tabs scroll" id="tabs" role="tablist" aria-label="Stations"></div>
+ </div>
+</div>
+<div class="note" id="note"></div>
+<div class="in">
+ <div class="lay">
+  <main>
+   <div class="sthd"><h2 id="sttitle">Station</h2><span id="stsub"></span><button type="button" class="askb" data-ask="" id="askTop">Ask a teammate</button></div>
+   <div class="legend"><span><mark class="lg-y">2</mark> to prep</span><span><mark class="lg-p">2</mark> prepped</span><span>Tap an item for its recipe and video. A dot means one is saved.</span></div>
+   <div class="colh"><span>Item</span><span>Par</span><span>On hand</span><span>Prep</span><span>Done</span></div>
+   <div id="list"></div>
+   <p class="sample">Pars were copied from the printed sheets for Wednesday to Tuesday; check them against the originals.</p>
+  </main>
+  <aside class="side">
+   <details id="dAsk" open>
+    <summary><h2>Asked of you</h2><span class="cnt" id="askN">0</span></summary>
+    <div id="asks"></div>
+    <div class="btns pad"><button type="button" class="btn pri" data-ask="" id="askOpen">Ask a teammate to prep</button></div>
+   </details>
+   <details id="dRec" open>
+    <summary><h2>What to prep</h2><span class="cnt" id="recN">0</span></summary>
+    <div id="recs"></div>
+   </details>
+   <details id="dFeed" open>
+    <summary><h2>Team activity</h2></summary>
+    <ul class="feed" id="feed"></ul>
+    <label class="opt"><input type="checkbox" id="chime" checked> Play a sound for team alerts</label>
+   </details>
+  </aside>
+ </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+ <div class="dh">
+  <h2 id="dTitle">Item</h2>
+  <div class="m" id="dMeta"></div>
+  <button type="button" class="ib x" id="dClose" aria-label="Close">✕</button>
+ </div>
+ <div class="db" id="dBody"></div>
+</dialog>
+
+
+
+<dialog id="ask" aria-labelledby="akTitle">
+ <div class="dh"><h2 id="akTitle">Ask a teammate to prep</h2><div class="m">They get an alert and a checklist of what you picked.</div><button type="button" class="ib x" id="akClose" aria-label="Close">✕</button></div>
+ <div class="db">
+  <h3>Who</h3>
+  <div class="ppl" id="akPeople"></div>
+  <div class="fld"><span>Find someone by name</span><input id="akWho" type="search" autocomplete="off" placeholder="Type a name"></div>
+  <div class="ppl" id="akHits"></div>
+  <h3>What to prep</h3>
+  <div class="chips" id="akSel"></div>
+  <div class="fld"><span>Find an item (items that need prep are listed first)</span><input id="akFind" type="search" autocomplete="off" placeholder="Chili jam, cucumbers…"></div>
+  <div class="picks" id="akList"></div>
+  <div class="fld"><span>Note (optional)</span><input id="akNote" maxlength="120" placeholder="Need it before the dinner rush"></div>
+  <div class="btns"><button type="button" class="btn pri" id="akSend" disabled>Send request</button></div>
+ </div>
+</dialog>
+
+<dialog id="join" aria-labelledby="jTitle">
+ <div class="dh"><h2 id="jTitle">Join the prep list</h2><div class="m">Ask your manager for the kitchen PIN.</div></div>
+ <form class="db" id="jForm">
+  <div class="fld"><span>Your name (what teammates will see)</span><input id="jName" maxlength="30" autocomplete="given-name" required></div>
+  <div class="fld"><span>Kitchen PIN</span><input id="jPin" inputmode="numeric" autocomplete="off" required></div>
+  <label class="opt" style="padding:4px 0"><input type="checkbox" id="jMgr"> I'm a manager (can edit recipes and pars)</label>
+  <div class="fld" id="jMgrF" hidden><span>Manager PIN</span><input id="jMpin" inputmode="numeric" autocomplete="off"></div>
+  <div class="btns"><button type="submit" class="btn pri" id="jGo">Join</button></div>
+  <p class="muted" id="jMsg" aria-live="polite"></p>
+ </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+{
+const DAYS=['Wednesday','Thursday','Friday','Saturday','Sunday','Monday','Tuesday'];
+const SHORT=['Wed','Thu','Fri','Sat','Sun','Mon','Tue'];
+
+const RAW=[
+{id:'pantry',name:'Pantry / Sauce 1',sheet:'Prep 6',secs:[
+['Seasonal & test items',`
+Asian Mushroom Mix|2 days|1/9 PAN|RECIPE|2 2 2 2 2 2 2
+Asian Strip Steak Pre-Searing|2 days|1/3 PAN|EACH|4 4 6 6 4 4 4
+Black Garlic Aioli|3 days|4 QUART|QTS|4 4 6 6 4 4 4
+Chang's Soy Blend|6 days|8 QUART|QTS|4 4 6 6 4 4 4
+Cherry Chutney|5 days|2 QUART|RECIPE|2 2 2 2 2 2 2
+Chili Jam|6 days|4 QUART|QTS|2 2 2 2 2 2 2
+Cucumbers - Fine Julienned|2 days|1/9 PAN|1/9 PAN|1 1 1.5 1.5 1 1 1
+Dashi Broth|3 days|4 QUART|QTS|2 2 2 2 2 2 2
+Dashi Miso Butter Sauce|3 days|4 QUART|QTS|1 1 1.5 1.5 1 1 1
+Honey Ses. Crème Brûlée Pre Set|3 days|HOTEL|EACH|9 9 12 12 12 9 12
+Honey Sesame Paste|5 days|4 QUART|OUNCE|8 8 8 8 8 8 8
+Japanese Mayonnaise|5 days|8 QUART|QTS|2 2 2 2 2 2 2
+King Crab Gyoza Mix & Folding|2 days|HALF SHEET|EACH|32 32 48 48 32 32 32
+Oolong Seabass Skewers|2 days|1/3 PAN|EACH|12 12 15 15 12 12 12
+Orange Glaze|3 days|4 QUART|QTS|2 2 2 2 2 2 2
+Risotto Cooking & Cooling|2 days|1/3 PAN|PORTION|8 8 10 10 8 8 8
+Scallops Prepped|2 days|1/6 PAN|PORTION|5 5 7 6 6 5 6
+Shallots - Minced|2 days|1/9 PAN|1/9 PAN|0.5 0.5 0.5 0.5 0.5 0.5 0.5
+Sweet Ginger Soy Thickened|5 days|4 QUART|QTS|0.5 0.5 0.8 0.8 0.5 0.5 0.5
+Wagyu Egg Roll Mix|1 day|1/3 PAN|EACH|2 2 3 3 2 2 2
+Wagyu Egg Rolls Folded|2 days|HALF SHEET|EACH|24 24 36 36 24 24 24
+Yuzu Honey Ponzu|5 days|4 QUART|QTS|2 2 2 2 2 2 2`],
+['Desserts',`
+Chocolate Walls|3 days|2" HOTEL|EACH|6 6 8 8 6 6 6
+Cheesecakes|3 days|2" HOTEL|EACH|6 6 8 8 6 6 6`],
+['Sushi',`
+Sushi Pre Mats|1 day|HALF SHEET|EACH|10 10 14 12 12 10 12
+Japanese Philly Pre-Rolls|1 day|1/3 PAN|EACH|4 4 5 5 4 4 4
+Krab Mix|3 days|1/3 PAN|RECIPE|2 2 2 2 2 2 2
+Spicy Tuna Mix|2 days|1/6 PAN|RECIPE|2 2 3 2 2 2 2
+Togarashi Tuna Block|2 days|1/3 PAN|EACH|3 2 3 3 3 2 3
+Sushi Rice Blocks|2 days|1/3 PAN|EACH|5 5 7 6 6 5 6
+Sushi Ginger|5 days|1/9 PAN|1/9 PAN|1 1 1 1 1 1 1`],
+['Dim sum',`
+Pork Dumplings|2 days|1/3 PAN|PORTION|8 8 10 10 8 8 8
+Shrimp Dumplings|2 days|1/3 PAN|PORTION|8 8 10 10 8 8 8
+Crab Wontons|2 days|1/3 PAN|PORTION|8 8 10 10 8 8 8
+Pork Egg Rolls|2 days|HALF SHEET|EACH|24 24 36 36 24 24 24`]]},
+{id:'wok',name:'Wok / Sauce 2',sheet:'Prep 2',secs:[
+['Sauces',`
+Dynamite Sauce|5 days|8 QUART|QTS|3 3 4 4 4 3 4
+Hot Mustard Sauce|5 days|8 QUART|QTS|1 1 2 1 1 1 1
+Sriracha Aioli|3 days|8 QUART|QTS|9 8 11 10 9 8 9`],
+['Garnishes & misc items',`
+Chives - Minced|2 shifts|1/9 PAN|1/9 PAN|1 1 1 1 1 1 1
+Spicy Salt & Pepper Mix|7 days|4 QUART|CUPS|3 3 4 3 3 3 3
+Toasted Sesame Seeds|7 days|4 QUART|CUPS|6 4 6 6 6 4 6`]]},
+{id:'dish',name:'Dish prep',sheet:'Prep 4',secs:[
+['Desserts & fruit',`
+Strawberries Quartered|2 days|1/6 PAN|1/6 PAN|1.5 1.5 2 1.5 1.5 1.5 1.5`],
+['Fried items',`
+Lo Mein Noodles - Fried|2 days|1/3 PAN|1/3 PAN|1 1 1 1 1 1 1`],
+['Veg prep & dim sum',`
+Banana Roll Spice Mix|7 days|4 QUART|CUPS|2 2 3 3 2 2 2
+Banana Roll Folding|3 shifts|HALF SHEET|TRAY|1.5 1.5 2 1.5 1.5 1.5 1.5
+Cucumbers - Half Moons|2 days|1/6 PAN|1/6 PAN|2 2 3 3 2 2 2
+Napa Cabbage - Julienned|2 days|1/6 PAN|1/6 PAN|1 1 2 2 1 1 1
+Napa Cabbage - Large Diced|3 days|SOUP BAG|BAG|2 1 2 2 2 2 2
+Pickled Cucumbers|3 days|1/6 PAN|1/6 PAN|2 2 3 3 2 2 2`],
+['Sauces, dressings & oils',`
+Dumpling Sauce|5 days|8 QUART|QTS|4 4 5 5 4 4 4
+GF Potsticker Sauce|5 days|8 QUART|QTS|2 2 2 2 2 2 3
+GF Special Sauce|5 days|8 QUART|QTS|2 2 3 2 2 2 2
+Hoisin Sauce|5 days|4 QUART|QTS|2 2 3 2 2 2 2
+Mandarin Dressing|5 days|8 QUART|QTS|2 2 3 2 2 2 2
+Miso Caramel Sauce|3 days|4 QUART|QTS|1 1 1.5 1.5 1 1 1
+Potsticker Sauce|5 days|8 QUART|QTS|3 3 4 4 4 3 4
+Spicy Plum Sauce|5 days|8 QUART|QTS|4 4 5 5 2 2 2
+Thai Peanut Dressing|5 days|4 QUART|QTS|2 2 3 2 2 2 2
+Tofu Caesar Dressing|3.5 days|4 QUART|QTS|2 2 3 2 1 1 1
+Vanilla Sauce|3 days|4 QUART|QTS|1 1 1.5 1.5 1 1 1`],
+['Proteins',`
+Grilled Chicken Portions|2 days|DAY BAGS|PORTION|8 8 10 10 8 8 8`]]},
+{id:'portion',name:'Portion prep',sheet:'Prep 5',secs:[
+['Proteins & cheese',`
+Cream Cheese Logs|3 days|1/9 PAN|RECIPE|2 2 2 2 2 2 2
+Prawns - Pre-Blanched|2 days|1/3 PAN|SETUP|4 4 5 5 4 4 4`],
+['Vegetables & rice',`
+Cucumbers Batons|2 days|1/9 PAN|1/9 PAN|1 1 1.5 1.5 1 1 1
+Edamame Pre Cooked|3 shifts|1/3 PAN|BAG|5 5 7 6 6 5 6
+Serrano Pepper Rings|2 days|1/9 PAN|1/9 PAN|1 1 1 1 1 1 1`],
+['Sauces & spices',`
+Citrus Lime Sauce|5 days|BOTTLE|FL OZ|9 9 12 12 12 9 12
+Kung Pao Crunch Topping|3 days|2 QUART|CUPS|2 1 2 2 2 1 2
+Sushi Rice Vinegar|7 days|8 QUART|QUARTS|2 2 3 3 2 2 2
+Toasted Panko|3 days|2 QUART|CUPS|2 2 3 3 2 2 2
+Togarashi Aioli|3.5 days|4 QUART|QTS|0.5 0.5 0.8 0.8 0.5 0.5 0.5
+Wasabi Paste|3 days|1/9 PAN|1/9 PAN|1 1 2 2 1 1 1`]]}
+];
+
+const DEPS=[['banana-roll-spice-mix','banana-roll-folding'],['wagyu-egg-roll-mix','wagyu-egg-rolls-folded'],['sushi-rice-vinegar','sushi-rice-blocks']];
+
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1=n=>Math.round(n*10)/10;
+const fmt=n=>n==null||n===''||isNaN(n)?'–':String(r1(+n));
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const shelfDays=s=>{s=s.toLowerCase();if(s.startsWith('daily'))return 1;const n=parseFloat(s)||1;return s.includes('shift')?n/2:n};
+
+const STATIONS=[],ITEMS=[],IT={};
+for(const st of RAW){
+ const S1={id:st.id,name:st.name,sheet:st.sheet,secs:[]};
+ for(const [sn,txt] of st.secs){
+  const key=st.id+'_'+slug(sn),sec={key,name:sn,items:[]};
+  for(const ln of txt.trim().split('\n')){
+   const [name,shelf,storage,unit,pars]=ln.split('|');
+   let id=slug(name);while(IT[id])id+='-2';
+   const it={id,name,shelf,days:shelfDays(shelf),storage,unit,par:pars.trim().split(/\s+/).map(Number),st:st.id,sec:key,secName:sn,prio:sn==='Priority'};
+   IT[id]=it;ITEMS.push(it);sec.items.push(it);
+  }
+  S1.secs.push(sec);
+ }
+ STATIONS.push(S1);
+}
+const STN=Object.fromEntries(STATIONS.map(s=>[s.id,s]));
+const SEC={};STATIONS.forEach(s=>s.secs.forEach(x=>SEC[x.key]=x));
+
+const $=id=>document.getElementById(id);
+const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dayIdx=s=>(parseDate(s).getDay()+4)%7;
+
+const S={date:localDate(new Date()),st:'pantry',day:{},feed:{},reqs:{},items:{},me:null,canWrite:true,canEdit:false,readOnly:false,unread:0};
+let db=null,user=null,assets=null,unsubs=[],openId=null,armed=null,armT=0;
+const known={},seen=new Set(),openedAt=Date.now();
+try{const c=localStorage.getItem('prep.chime');if(c==='0')$('chime').checked=false}catch(e){}
+
+/* ---------- derived values ---------- */
+const idx=()=>dayIdx(S.date);
+const parOf=(it,i=idx())=>{const o=S.items[it.id]?.par;return Array.isArray(o)&&o[i]!=null&&o[i]!==''?+o[i]:it.par[i]};
+const countOf=it=>S.day[it.st]?.counts?.[it.id]||{};
+const needOf=it=>{const c=countOf(it);if(c.prep!=null&&c.prep!=='')return +c.prep;if(c.oh==null||c.oh==='')return null;return r1(Math.max(0,parOf(it)-c.oh))};
+const status=it=>{const c=countOf(it);if(c.done)return 'done';const n=needOf(it);if(n==null)return 'uncounted';return n>0?'prep':'ok'};
+const secDone=key=>S.day[SEC[key].items[0].st]?.sections?.[key];
+function secStats(sec){
+ let unc=0,prep=0,done=0;
+ for(const it of sec.items){const s=status(it);if(s==='uncounted')unc++;else if(s==='prep')prep++;else if(s==='done')done++}
+ return {total:sec.items.length,unc,prep,done,ready:unc===0&&prep===0};
+}
+function stStats(st){
+ let total=0,res=0,prep=0,unc=0;
+ for(const it of ITEMS)if(it.st===st){total++;const s=status(it);if(s==='done'||s==='ok')res++;if(s==='prep')prep++;if(s==='uncounted')unc++}
+ return {total,res,prep,unc,pct:total?res/total:0};
+}
+const hasMedia=id=>{const d=S.items[id];return !!(d&&(d.recipe||d.video||d.link))};
+
+/* ---------- saving ---------- */
+const Q={};
+function merge(a,b){for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object')merge(a[k],v);else a[k]=v}return a}
+function patch(path,obj){
+ if(!db)return;
+ const q=Q[path]||(Q[path]={p:null,busy:false});
+ q.p=merge(q.p||{},structuredClone(obj));
+ if(!q.busy)flush(path);
+}
+async function flush(path){
+ const q=Q[path];q.busy=true;
+ while(q.p){
+  const d=q.p;q.p=null;
+  try{await write(path,d)}
+  catch(e){
+   if(e?.code==='invalid_argument'){S.readOnly=true;note("Your access is view-only, so changes aren't being saved. Ask the owner to make you a Contributor.");refresh()}
+   else if(e?.code==='quota_exceeded')note('The shared database is full: '+(e.message||'')); 
+   else if(e?.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));q.p=merge(d,q.p||{})}
+   else note("Couldn't save just now. Check the connection.");
+  }
+ }
+ q.busy=false;
+}
+async function write(path,d){
+ const ref=db.doc(path);
+ if(known[path])return ref.update(d);
+ try{await ref.update(d)}
+ catch(e){
+  if(e?.code!=='invalid_argument')throw e;
+  const s=await ref.get();
+  if(s.exists)await ref.update(d);else await ref.set(d);
+ }
+ known[path]=true;
+}
+const stPath=st=>`days/${S.date}/stations/${st}`;
+function setCount(it,obj){
+ if(S.readOnly)return;
+ const c=Object.assign({},obj,{by:S.me,at:Date.now()});
+ const cur=S.day[it.st]?structuredClone(S.day[it.st]):{};
+ S.day[it.st]=merge(cur,{counts:{[it.id]:c}});
+ patch(stPath(it.st),{counts:{[it.id]:c}});
+}
+function event(ev){
+ if(S.readOnly)return;
+ const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const e=Object.assign({},ev,{by:S.me,at:Date.now()});
+ seen.add(id);
+ S.feed=Object.assign({},S.feed,{[id]:e});
+ patch(`days/${S.date}`,{feed:{[id]:e}});
+ renderFeed();
+}
+function markSection(key,on){
+ if(S.readOnly)return;
+ const st=SEC[key].items[0].st,val=on?{by:S.me,at:Date.now()}:null;
+ const cur=S.day[st]?structuredClone(S.day[st]):{};
+ S.day[st]=merge(cur,{sections:{[key]:val}});
+ patch(stPath(st),{sections:{[key]:val}});
+ if(on){
+  event({t:'section',st,sec:key});
+  toast(`${SEC[key].name} complete`,'The team has been notified.');
+  if(STN[st].secs.every(s=>secDone(s.key)))event({t:'station',st});
+ }
+ refresh();
+}
+function maybeAutoComplete(it){
+ const sec=SEC[it.sec];
+ if(!secDone(sec.key)&&secStats(sec).ready)markSection(sec.key,true);
+}
+
+/* ---------- rendering ---------- */
+const rowH=it=>`<div class="row" data-id="${it.id}">
+<button class="nm" type="button" data-open="${it.id}"><span class="t">${esc(it.name)}</span><span class="m">${esc(it.shelf)} · ${esc(it.storage)}<span class="nt"></span></span><span class="by"></span></button>
+<div class="par"><b></b><small>par</small></div>
+<div class="oh"><input id="oh-${it.id}" data-oh="${it.id}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="–" aria-label="On hand, ${esc(it.name)}"><small>on hand</small></div>
+<div class="need"><mark></mark><small>${esc(it.unit.toLowerCase())}</small></div>
+<button class="chk" type="button" data-done="${it.id}" aria-pressed="false" aria-label="${esc(it.name)} prepped"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+</div>`;
+
+function renderTabs(){
+ $('tabs').innerHTML=STATIONS.map(s=>`<button type="button" role="tab" data-st="${s.id}" aria-selected="${s.id===S.st}"><b>${esc(s.name)}</b><small data-tl="${s.id}"></small><div class="bar"><i data-tb="${s.id}"></i></div></button>`).join('');
+}
+function renderList(){
+ const st=STN[S.st];
+ $('sttitle').textContent=st.name;
+ $('list').innerHTML=st.secs.map(sec=>`<section class="sec" data-sec="${sec.key}"><header><h3>${esc(sec.name)}</h3><span class="ss"></span><button type="button" class="mk" data-mark="${sec.key}"></button></header><div class="rows">${sec.items.map(rowH).join('')}</div></section>`).join('');
+ document.querySelectorAll('#tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.st===S.st));
+ {const t=document.querySelector(`#tabs [data-st="${S.st}"]`),w=$('tabs');if(t&&(t.offsetLeft<w.scrollLeft||t.offsetLeft+t.offsetWidth>w.scrollLeft+w.clientWidth))w.scrollLeft=t.offsetLeft-16}
+
+ refresh();
+}
+function upRow(el,it){
+ const c=countOf(it),n=needOf(it);
+ el.dataset.s=status(it);
+ el.classList.toggle('hasr',hasMedia(it.id));
+ el.querySelector('.par b').textContent=fmt(parOf(it));
+ const inp=el.querySelector('input');
+ if(document.activeElement!==inp)inp.value=c.oh==null||c.oh===''?'':fmt(c.oh);
+ inp.readOnly=S.readOnly;
+ el.querySelector('mark').textContent=n==null?'–':fmt(n);
+ el.querySelector('.chk').setAttribute('aria-pressed',String(!!c.done));
+ el.querySelector('.nt').textContent=(c.prep!=null&&c.prep!==''?' · prep set by hand':'')+(c.note?' · '+c.note:'');
+ const by=el.querySelector('.by'),who=c.done&&c.doneBy?['prepped by',c.doneBy,c.doneAt]:c.ohBy&&c.oh!=null?[c.src==='scan'?'counted from photo by':'counted by',c.ohBy,c.ohAt]:c.by&&c.oh!=null?['counted by',c.by,c.at]:null;
+ const key=who?who.join('|'):'';
+ if(by.dataset.k!==key){by.dataset.k=key;by.textContent='';if(who){const u=document.createElement('span');u.dataset.uid=who[1]||'';u.textContent='someone';by.append(who[0]+' ',u,who[2]?' · '+tm(who[2]):'')}}
+}
+function upSec(el,sec){
+ const s=secStats(sec),d=secDone(sec.key),b=el.querySelector('.mk'),ss=el.querySelector('.ss');
+ el.classList.toggle('done',!!d);
+ b.classList.remove('ready','arm');
+ if(d){
+  ss.innerHTML=`Completed by <span data-uid="${esc(d.by||'')}">someone</span> at ${esc(tm(d.at))}`;
+  b.textContent='Reopen';
+ }else{
+  const bits=[];if(s.unc)bits.push(`${s.unc} to count`);if(s.prep)bits.push(`${s.prep} to prep`);if(s.done)bits.push(`${s.done} prepped`);
+  ss.textContent=bits.join(' · ')||'All at par';
+  if(armed===sec.key){b.textContent='Tap again to confirm';b.classList.add('arm')}
+  else if(s.ready){b.textContent='Mark complete';b.classList.add('ready')}
+  else b.textContent=`Mark complete (${s.unc+s.prep} left)`;
+ }
+ b.disabled=S.readOnly;
+}
+let rq=0;
+function refresh(){
+ if(rq)return;
+ rq=requestAnimationFrame(()=>{rq=0;
+  document.querySelectorAll('#list .row').forEach(el=>upRow(el,IT[el.dataset.id]));
+  document.querySelectorAll('#list .sec').forEach(el=>upSec(el,SEC[el.dataset.sec]));
+  let tot=0,res=0;
+  for(const s of STATIONS){const x=stStats(s.id);tot+=x.total;res+=x.res;
+   const tl=document.querySelector(`[data-tl="${s.id}"]`),tb=document.querySelector(`[data-tb="${s.id}"]`);
+   if(tl)tl.textContent=s.secs.every(z=>secDone(z.key))?'Complete':x.unc===x.total?`${x.total} items · not counted`:`${x.prep} to prep · ${x.unc} to count`;
+   if(tb)tb.style.width=Math.round(x.pct*100)+'%';
+  }
+  $('allbar').style.width=Math.round(tot?res/tot*100:0)+'%';
+  const me=stStats(S.st);
+  $('stsub').textContent=`${STN[S.st].sheet} · ${me.res} of ${me.total} ready · ${Math.round(me.pct*100)}%`;
+  renderHeader();renderRecs();renderAsks();paintNames(document.body);
+  if(openId&&$('dlg').open)upDialogToday();
+ });
+}
+function renderHeader(){
+ const i=idx(),d=parseDate(S.date),isToday=S.date===localDate(new Date());
+ $('dlabel').textContent=(isToday?'Today, ':'')+d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+ $('today').hidden=isToday;
+}
+const tm=t=>t?new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+
+/* ---------- recommendations ---------- */
+function recList(){
+ const i=idx(),st=S.st,its=ITEMS.filter(x=>x.st===st),out=[];
+ const open=its.filter(x=>status(x)==='prep');
+ const urg=[...new Set(Object.values(S.feed).filter(e=>e.t==='urgent'&&IT[e.item]&&status(IT[e.item])!=='done'&&status(IT[e.item])!=='ok').map(e=>e.item))].map(id=>IT[id]);
+ if(urg.length)out.push({hot:1,h:'Flagged urgent',p:'A teammate needs these now, on any station.',items:urg});
+ const unc=its.filter(x=>status(x)==='uncounted');
+ if(unc.length)out.push({h:`Count ${unc.length} item${unc.length>1?'s':''} first`,p:'Prep amounts show up as soon as on-hand is entered.',items:unc.slice(0,8),lab:()=>'count'});
+ const score=x=>(needOf(x)/(parOf(x)||1))*2+(x.prio?2:0)+(countOf(x).oh===0?1.5:0)+(x.days>=3?.3:0);
+ const top=[...open].filter(x=>x.days>1).sort((a,b)=>score(b)-score(a)).slice(0,5);
+ if(top.length)out.push({h:'Prep these first',p:'Lowest stock against par and priority items come first.',items:top});
+ for(const [a,b] of DEPS){if(!b)continue;const A=IT[a],B=IT[b];if(A&&B&&A.st===st&&status(A)==='prep'&&status(B)==='prep')out.push({h:'Do these in order',p:`${A.name} goes into ${B.name}, so make it first.`,items:[A,B]})}
+ const ni=(i+1)%7;
+ const ahead=its.filter(x=>x.days>=3&&parOf(x,ni)>parOf(x)&&status(x)!=='uncounted'&&!countOf(x).done).sort((a,b)=>(parOf(b,ni)-parOf(b))/parOf(b)-(parOf(a,ni)-parOf(a))/parOf(a)).slice(0,6);
+ if(ahead.length)out.push({h:`Get ahead for ${DAYS[ni]}`,p:`${DAYS[ni]}'s par is higher for these, and they hold 3+ days, so prep up to tomorrow's par now:`,items:ahead,lab:x=>'+'+fmt((needOf(x)||0)+r1(parOf(x,ni)-parOf(x)))});
+ const longs=open.filter(x=>x.days>=5&&!top.includes(x));
+ if(longs.length)out.push({h:'Batch during a slow stretch',p:'These hold 5 days or more, so make them whenever there is a gap.',items:longs.slice(0,6)});
+ const fresh=open.filter(x=>x.days<=1);
+ if(fresh.length)out.push({h:'Make close to service',p:'Same-day or per-shift items. Do these last so they are freshest.',items:fresh});
+ const me=stStats(st);
+ if(me.prep===0&&me.unc===0){
+  out.push({h:'All caught up here',p:'Everything on this station is counted and prepped.'});
+  if(!STN[st].secs.every(s=>secDone(s.key)))out.unshift({h:'Mark your sections complete',p:'Everything here is ready. Mark each section complete so the team gets the alert.'});
+ }
+ return out;
+}
+function renderRecs(){
+ const list=recList();
+ $('recN').textContent=list.length;
+ $('recs').innerHTML=list.map(r=>`<div class="rec${r.hot?' hot':''}"><h3>${esc(r.h)}</h3><p>${esc(r.p)}</p>${r.items?`<div class="chips">${r.items.map(x=>{const n=needOf(x);const l=r.lab?r.lab(x):(n?'+'+fmt(n):'');return `<button type="button" class="chip" data-open="${x.id}"><b>${esc(x.name)}</b>${l?`<em>${esc(l)}</em>`:''}</button>`}).join('')}</div>`:''}${r.go?`<button type="button" class="go" data-st="${r.go}">Go to ${esc(STN[r.go].name)}</button>`:''}</div>`).join('');
+}
+
+/* ---------- feed & alerts ---------- */
+function evText(e){
+ if(e.t==='section')return `completed <b>${esc(SEC[e.sec]?.name||'a section')}</b> on ${esc(STN[e.st]?.name||'')}`;
+ if(e.t==='station')return `finished all of <b>${esc(STN[e.st]?.name||'a station')}</b>`;
+ if(e.t==='urgent')return `flagged <b>${esc(IT[e.item]?.name||'an item')}</b> as urgent`;
+ if(e.t==='ask')return `asked ${e.to?`<span data-uid="${esc(e.to)}">someone</span>`:'the team'} to prep <b>${esc(itemNames(e.items))}</b>`;
+ return 'updated the list';
+}
+function renderFeed(){
+ const evs=Object.entries(S.feed).filter(([,e])=>e&&e.at).sort((a,b)=>b[1].at-a[1].at);
+ $('feed').innerHTML=evs.length?evs.map(([,e])=>`<li><span class="ic ${e.t==='station'?'st':e.t==='urgent'?'ur':''}"></span><div><span data-uid="${esc(e.by||'')}">Someone</span> ${evText(e)}<time>${esc(tm(e.at))}</time></div></li>`).join(''):'<li class="empty">Nothing yet. Section completions and urgent flags show up here and pop up for everyone with the list open.</li>';
+ paintNames($('feed'));
+}
+async function paintNames(root){
+ const els=[...root.querySelectorAll('[data-uid]')];
+ const ids=[...new Set(els.map(e=>e.dataset.uid).filter(Boolean))];
+ if(!ids.length||!user)return;
+ const ps=await user.profiles(ids);
+ for(const el of els){const p=ps[el.dataset.uid];if(!p)continue;const lead=!el.previousSibling||!el.previousSibling.textContent.trim();el.textContent=p.isMe?(lead?'You':'you'):(p.name||(lead?'Someone':'someone'))}
+}
+function onFeed(f){
+ for(const [id,e] of Object.entries(f)){
+  if(seen.has(id)||!e)continue;seen.add(id);
+  if(e.at>openedAt&&e.by!==S.me)alertEv(e);
+ }
+ S.feed=f;renderFeed();refresh();
+}
+async function alertEv(e){
+ if(e.t==='ask'&&e.to&&e.to!==S.me)return;
+ let who='A teammate';
+ if(user&&e.by){const ps=await user.profiles([e.by]);who=ps[e.by]?.name||who}
+ if(e.t==='ask'){toast(`${who} asked ${e.to?'you':'the team'} to prep`,itemNames(e.items),true);S.unread++;upBell();chime(true);$('dAsk').open=true;return}
+ const title=e.t==='urgent'?`Urgent: ${IT[e.item]?.name||'item'}`:e.t==='station'?`${STN[e.st]?.name} is done`:`${SEC[e.sec]?.name||'Section'} complete`;
+ const body=e.t==='urgent'?`${who} needs this prepped now.`:e.t==='station'?`${who} finished the whole station.`:`${who} finished it on ${STN[e.st]?.name||''}.`;
+ toast(title,body,e.t==='urgent');
+ S.unread++;upBell();chime(e.t==='urgent');
+}
+function upBell(){const u=$('unread');u.textContent=S.unread;u.classList.toggle('on',S.unread>0);document.title=(S.unread?`(${S.unread}) `:'')+'Kitchen prep list'}
+function toast(t,b,ur){
+ const el=document.createElement('div');el.className='toast'+(ur?' ur':'');
+ const h=document.createElement('b');h.textContent=t;el.append(h,document.createTextNode(b||''));
+ $('toasts').append(el);setTimeout(()=>el.remove(),ur?9000:5500);
+}
+let ac=null;
+addEventListener('pointerdown',()=>{if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true,capture:true});
+function chime(ur){
+ if(!ac||!$('chime').checked)return;
+ try{const t=ac.currentTime;(ur?[880,660,880]:[660,990]).forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+k*.18);g.gain.exponentialRampToValueAtTime(.25,t+k*.18+.02);g.gain.exponentialRampToValueAtTime(.0001,t+k*.18+.16);o.connect(g).connect(ac.destination);o.start(t+k*.18);o.stop(t+k*.18+.2)})}catch(e){}
+}
+function note(t){const n=$('note');n.textContent=t||'';n.classList.toggle('on',!!t)}
+
+/* ---------- item dialog ---------- */
+let draft=null;
+function openItem(id,keepDraft){
+ const it=IT[id];if(!it)return;openId=id;
+ if(!keepDraft)draft=null;
+ $('dTitle').textContent=it.name;
+ $('dMeta').textContent=`${STN[it.st].name} · ${it.secName} · keeps ${it.shelf.toLowerCase()} · ${it.storage} · counted in ${it.unit.toLowerCase()}`;
+ renderDialog();
+ if(!$('dlg').open)$('dlg').showModal();
+}
+function renderDialog(){
+ const it=IT[openId],d=S.items[it.id]||{},c=countOf(it),i=idx();
+ const mx=Math.max(...[0,1,2,3,4,5,6].map(k=>parOf(it,k)),1);
+ const vid=d.video&&d.video.id?`<video controls playsinline preload="metadata" src="/_blob/${encodeURIComponent(d.video.id)}"></video>`:'';
+ const link=d.link&&/^https:\/\//.test(d.link)?`<p><a href="${esc(d.link)}" target="_blank" rel="noopener">Open how-to video ↗</a><br><span class="muted">${esc(d.link)}</span></p>`:'';
+ const editing=!!draft;
+ let h=`<div class="today3" id="dToday"></div>
+ ${S.st!==it.st?`<div class="btns"><button type="button" class="btn" data-st="${it.st}">Go to ${esc(STN[it.st].name)}</button></div>`:''}
+ <h3>Par this week</h3>
+ <div class="wk">${[0,1,2,3,4,5,6].map(k=>`<div class="${k===i?'cur':''}"><b>${fmt(parOf(it,k))}</b><i style="height:${Math.max(6,parOf(it,k)/mx*78)}px"></i>${SHORT[k]}</div>`).join('')}</div>
+ <h3>Today's count</h3>
+ <div class="fld"><span>Prep amount set by hand (leave blank to use par minus on hand)</span><input id="dPrep" inputmode="decimal" value="${c.prep!=null&&c.prep!==''?esc(fmt(c.prep)):''}" ${S.readOnly?'readonly':''}></div>
+ <div class="fld"><span>Note for the team (for example "all", "pulled from walk-in")</span><input id="dNote" maxlength="80" value="${esc(c.note||'')}" ${S.readOnly?'readonly':''}></div>
+ <div class="btns"><button type="button" class="btn pri" id="dSaveDay" ${S.readOnly?'disabled':''}>Save count details</button><button type="button" class="btn hl" id="dUrgent" ${S.readOnly?'disabled':''}>Flag urgent to team</button><button type="button" class="btn" data-ask="${it.id}" ${S.readOnly?'disabled':''}>Ask someone to prep this</button></div>
+ <h3>Recipe</h3>`;
+ if(editing){
+  h+=`<div class="fld"><span>Recipe: ingredients, amounts, steps</span><textarea id="eRecipe">${esc(draft.recipe)}</textarea></div>
+  <div class="fld"><span>Video link (YouTube, Drive and so on; must start with https://)</span><input id="eLink" type="url" value="${esc(draft.link)}" placeholder="https://"></div>
+  ${assets?`<div class="fld"><span>Or upload a video (up to 32 MB)</span><input id="eFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*"></div>`:''}
+  ${d.video?`<div class="btns"><button type="button" class="btn" id="eRmVid">Remove uploaded video</button></div>`:''}
+  <h3>Pars</h3><div class="pars">${[0,1,2,3,4,5,6].map(k=>`<label>${SHORT[k]}<input id="eP${k}" inputmode="decimal" value="${esc(draft.par[k])}"></label>`).join('')}</div>
+  <div class="btns"><button type="button" class="btn pri" id="eSave">Save recipe and pars</button><button type="button" class="btn" id="eCancel">Cancel</button></div><p class="muted" id="eMsg"></p>`;
+ }else{
+  h+=d.recipe?`<pre class="recipe" id="dRecipe"></pre>`:`<p class="muted">No recipe saved yet.${S.canEdit?'':' A manager can add one.'}</p>`;
+  h+=(vid||link)?`<h3>How-to video</h3>${vid}${link}`:'';
+  if(S.canEdit)h+=`<div class="btns"><button type="button" class="btn" id="eStart">${d.recipe||d.video||d.link?'Edit recipe, video and pars':'Add recipe, video or pars'}</button></div>`;
+ }
+ $('dBody').innerHTML=h;
+ const pr=$('dRecipe');if(pr)pr.textContent=d.recipe;
+ upDialogToday();
+}
+function upDialogToday(){
+ const el=$('dToday');if(!el)return;const it=IT[openId],c=countOf(it),n=needOf(it);
+ el.innerHTML=`<div><span class="num">${fmt(parOf(it))}</span><small>par today</small></div><div><span class="num">${fmt(c.oh)}</span><small>on hand</small></div><div><span class="num">${n==null?'–':fmt(n)}</span><small>to prep (${esc(it.unit.toLowerCase())})</small></div>`;
+}
+const num=v=>{v=String(v??'').trim();if(v==='')return null;if(v.includes('/')){const [a,b]=v.split('/').map(parseFloat);return b?a/b:null}const n=parseFloat(v.replace(',','.'));return isNaN(n)||n<0?null:n};
+
+$('dBody').addEventListener('click',async e=>{
+ const t=e.target.closest('button');if(!t)return;
+ const it=IT[openId];
+ if(t.dataset.st){$('dlg').close();goStation(t.dataset.st);return}
+ if(t.id==='dSaveDay'){setCount(it,{prep:num($('dPrep').value),note:$('dNote').value.trim().slice(0,80)});refresh();toast('Saved',it.name)}
+ if(t.id==='dUrgent'){event({t:'urgent',item:it.id,st:it.st});toast('Flagged urgent','Everyone with the list open gets an alert.',true)}
+ if(t.id==='eStart'){const d=S.items[it.id]||{};draft={recipe:d.recipe||'',link:d.link||'',par:[0,1,2,3,4,5,6].map(k=>fmt(parOf(it,k)))};renderDialog()}
+ if(t.id==='eCancel'){draft=null;renderDialog()}
+ if(t.id==='eRmVid'){const v=S.items[it.id]?.video;saveItem(it.id,{video:null});if(v&&v.id&&assets){try{await assets.delete(v.id)}catch(err){}}renderDialog()}
+ if(t.id==='eSave'){
+  const link=$('eLink').value.trim();
+  if(link&&!/^https:\/\//.test(link)){$('eMsg').textContent='The video link must start with https://';return}
+  const par=[0,1,2,3,4,5,6].map(k=>{const v=num($('eP'+k).value);return v==null?it.par[k]:v});
+  const obj={recipe:$('eRecipe').value.slice(0,20000),link,par};
+  const f=$('eFile')?.files?.[0];
+  if(f){
+   if(f.size>32*1024*1024){$('eMsg').textContent='That video is over 32 MB. Trim it or paste a link instead.';return}
+   t.disabled=true;$('eMsg').textContent='Uploading video…';
+   try{const r=await assets.upload(f);obj.video={id:r.id,type:r.contentType}}
+   catch(err){$('eMsg').textContent=err?.message||'Upload failed.';t.disabled=false;return}
+  }
+  saveItem(it.id,obj);draft=null;renderDialog();toast('Recipe saved',it.name);
+ }
+});
+$('dBody').addEventListener('input',e=>{if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
+function saveItem(id,obj){S.items=Object.assign({},S.items,{[id]:Object.assign({},S.items[id]||{},obj)});patch(`items/${id}`,obj);refresh()}
+$('dClose').addEventListener('click',()=>$('dlg').close());
+$('dlg').addEventListener('close',()=>{openId=null;draft=null});
+
+/* ---------- list events ---------- */
+const ohT={};
+function saveOH(inp){
+ const it=IT[inp.dataset.oh],v=num(inp.value),c=countOf(it);
+ if((c.oh??null)===v)return;
+ setCount(it,{oh:v,ohBy:S.me,ohAt:Date.now(),src:'hand'});refresh();
+ if(v!=null)maybeAutoComplete(it);
+}
+$('list').addEventListener('input',e=>{const t=e.target;if(!t.dataset.oh)return;clearTimeout(ohT[t.id]);ohT[t.id]=setTimeout(()=>saveOH(t),900)});
+$('list').addEventListener('change',e=>{const t=e.target;if(!t.dataset.oh)return;clearTimeout(ohT[t.id]);saveOH(t)});
+$('list').addEventListener('keydown',e=>{
+ const t=e.target;if(!t.dataset.oh||e.key!=='Enter')return;e.preventDefault();
+ const all=[...document.querySelectorAll('#list input[data-oh]')],k=all.indexOf(t);
+ (all[k+1]||t).focus();if(!all[k+1])t.blur();
+});
+document.addEventListener('click',e=>{
+ const o=e.target.closest('[data-open]');if(o&&!o.closest('#dBody')){openItem(o.dataset.open);return}
+ const d=e.target.closest('[data-done]');
+ if(d){if(S.readOnly)return;const it=IT[d.dataset.done],c=countOf(it),on=!c.done;setCount(it,on?{done:true,doneBy:S.me,doneAt:Date.now()}:{done:false});refresh();if(on)maybeAutoComplete(it);return}
+ const m=e.target.closest('[data-mark]');
+ if(m){const key=m.dataset.mark;
+  if(secDone(key)){markSection(key,false);return}
+  if(secStats(SEC[key]).ready||armed===key){armed=null;markSection(key,true)}
+  else{armed=key;clearTimeout(armT);armT=setTimeout(()=>{armed=null;refresh()},4000);refresh()}
+  return}
+ const s=e.target.closest('[data-st]');if(s&&!s.closest('#dBody')){goStation(s.dataset.st);return}
+});
+$('bell').addEventListener('click',()=>{S.unread=0;upBell();const f=$('dFeed');f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'})});
+$('chime').addEventListener('change',e=>{try{localStorage.setItem('prep.chime',e.target.checked?'1':'0')}catch(x){}});
+function goStation(id){if(!STN[id])return;S.st=id;if(location.hash!=='#'+id)location.hash=id;renderList();scrollTo({top:0,behavior:'smooth'})}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(STN[h]&&h!==S.st){S.st=h;renderList()}});
+function shift(n){const d=parseDate(S.date);d.setDate(d.getDate()+n);S.date=localDate(d);subDay();renderList()}
+$('prev').addEventListener('click',()=>shift(-1));
+$('next').addEventListener('click',()=>shift(1));
+$('today').addEventListener('click',()=>{S.date=localDate(new Date());subDay();renderList()});
+addEventListener('claude:export',e=>e.detail.setRows('#list',ITEMS.map(it=>{const c=countOf(it),n=needOf(it);return {Date:S.date,Station:STN[it.st].name,Section:it.secName,Item:it.name,Par:fmt(parOf(it)),'On hand':fmt(c.oh),Prep:n==null?'':fmt(n),Unit:it.unit,Status:status(it),Note:c.note||''}})));
+
+/* ---------- teammate requests ---------- */
+const itemNames=ids=>(Array.isArray(ids)?ids:[]).map(id=>IT[id]?.name).filter(Boolean).join(', ')||'items';
+const sentSeen={};
+function reqOpen(r){return r&&!r.closed&&Array.isArray(r.items)}
+function renderAsks(){
+ $('askTop').hidden=$('askOpen').hidden=S.readOnly;
+ const reqs=Object.entries(S.reqs||{}).filter(([,r])=>reqOpen(r)).sort((a,b)=>b[1].at-a[1].at);
+ const mine=reqs.filter(([,r])=>r.from!==S.me&&(r.to===S.me||!r.to)&&r.items.some(id=>IT[id]&&status(IT[id])!=='done'));
+ const sent=reqs.filter(([,r])=>r.from===S.me);
+ for(const [id,r] of sent)for(const iid of r.items){const k=id+iid,d=IT[iid]&&status(IT[iid])==='done';if(sentSeen[k]===false&&d){const c=countOf(IT[iid]);if(c.doneBy&&c.doneBy!==S.me)alertDone(c.doneBy,iid)}sentSeen[k]=!!d}
+ $('askN').textContent=mine.length;
+ if(mine.length&&!S.askShown){S.askShown=1;$('dAsk').open=true}
+ const li=iid=>{const it=IT[iid];if(!it)return '';const n=needOf(it),st=status(it);return `<li data-s="${st}"><button class="chk" type="button" data-done="${it.id}" aria-pressed="${st==='done'}" aria-label="${esc(it.name)} prepped"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button type="button" class="lnk" data-open="${it.id}">${esc(it.name)}<small>${esc(STN[it.st].name)}${st==='done'?' · prepped':st==='ok'?' · at par':st==='uncounted'?' · not counted yet':''}</small></button>${n&&st!=='done'?`<em>+${esc(fmt(n))} ${esc(it.unit.toLowerCase())}</em>`:'<span></span>'}</li>`};
+ let h=mine.map(([id,r])=>`<div class="rec req"><h3><span data-uid="${esc(r.from||'')}">Someone</span> asked ${r.to?'you':'the team'}</h3><p>${r.note?esc(r.note)+' · ':''}${esc(tm(r.at))}</p><ul class="rq">${r.items.map(li).join('')}</ul>${r.to===S.me?`<button type="button" class="dis" data-dismiss="${esc(id)}">Dismiss</button>`:''}</div>`).join('');
+ if(sent.length)h+=`<div class="rec"><h3>You asked</h3>${sent.map(([id,r])=>`<p>${r.to?`<span data-uid="${esc(r.to)}">someone</span>`:'The team'} · ${esc(tm(r.at))} <button type="button" class="dis" data-dismiss="${esc(id)}">Cancel</button></p><ul class="rq">${r.items.map(li).join('')}</ul>`).join('')}</div>`;
+ if(!h)h='<p class="empty">No requests right now. When a teammate asks you to prep something, it shows up here as a checklist.</p>';
+ $('asks').innerHTML=h;
+}
+async function alertDone(uid,iid){let who='A teammate';if(user){const ps=await user.profiles([uid]);who=ps[uid]?.name||who}toast(`${who} prepped ${IT[iid].name}`,'You asked for it.');chime(false)}
+function sendAsk(to,items,note){
+ if(S.readOnly)return;
+ const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const r={from:S.me,to:to||null,items,note,at:Date.now()};
+ S.reqs=Object.assign({},S.reqs,{[id]:r});
+ patch(`days/${S.date}`,{reqs:{[id]:r}});
+ event({t:'ask',to:to||null,items});
+ refresh();
+}
+let ak={to:null,items:[]};
+function knownPeople(){
+ const ids=new Set();
+ for(const st of Object.values(S.day))for(const c of Object.values(st?.counts||{}))[c.by,c.ohBy,c.doneBy].forEach(x=>x&&ids.add(x));
+ for(const e of Object.values(S.feed||{}))[e.by,e.to].forEach(x=>x&&ids.add(x));
+ for(const r of Object.values(S.reqs||{}))[r.from,r.to].forEach(x=>x&&ids.add(x));
+ for(const id of Object.keys(PEOPLE))ids.add(id);
+ ids.delete(S.me);return [...ids];
+}
+const pp=(id,label)=>`<button type="button" class="pp" data-to="${esc(id)}" aria-pressed="${(ak.to||'')===id}">${id?`<span data-uid="${esc(id)}">${esc(label||'someone')}</span>`:'Anyone on the team'}</button>`;
+function renderAskPeople(){$('akPeople').innerHTML=pp('')+knownPeople().map(id=>pp(id)).join('');paintNames($('akPeople'))}
+function renderAskItems(){
+ const q=$('akFind').value.trim().toLowerCase();
+ let list=q?ITEMS.filter(x=>x.name.toLowerCase().includes(q)):ITEMS.filter(x=>status(x)==='prep'||ak.items.includes(x.id));
+ if(!q&&!list.length)list=ITEMS.filter(x=>x.st===S.st);
+ list=list.slice(0,40);
+ $('akList').innerHTML=list.map(x=>{const n=needOf(x);return `<label class="pick"><input type="checkbox" data-pick="${x.id}" ${ak.items.includes(x.id)?'checked':''}><span>${esc(x.name)}<small>${esc(STN[x.st].name)}</small></span>${n?`<em class="cf medium">+${esc(fmt(n))}</em>`:'<span></span>'}</label>`}).join('')||'<p class="muted">No items match.</p>';
+ $('akSel').innerHTML=ak.items.map(id=>`<button type="button" class="chip" data-unpick="${id}"><b>${esc(IT[id].name)}</b> <span aria-hidden="true">✕</span></button>`).join('');
+ $('akSend').disabled=!ak.items.length;
+ $('akSend').textContent=ak.items.length?`Send request (${ak.items.length} item${ak.items.length>1?'s':''})`:'Pick at least one item';
+}
+function openAsk(itemId){
+ ak={to:null,items:itemId&&IT[itemId]?[itemId]:[]};
+ $('akWho').value='';$('akFind').value='';$('akNote').value='';$('akHits').textContent='';
+ $('akWho').closest('.fld').hidden=!user;
+ renderAskPeople();renderAskItems();
+ if($('dlg').open)$('dlg').close();
+ $('ask').showModal();
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-ask]');if(a&&!S.readOnly){openAsk(a.dataset.ask);return}
+ const t=e.target.closest('[data-to]');if(t){ak.to=t.dataset.to||null;document.querySelectorAll('#ask [data-to]').forEach(b=>b.setAttribute('aria-pressed',(ak.to||'')===b.dataset.to));return}
+ const u=e.target.closest('[data-unpick]');if(u){ak.items=ak.items.filter(i=>i!==u.dataset.unpick);renderAskItems();return}
+ const d=e.target.closest('[data-dismiss]');if(d){const id=d.dataset.dismiss;if(S.reqs?.[id]){S.reqs=Object.assign({},S.reqs,{[id]:Object.assign({},S.reqs[id],{closed:true})});patch(`days/${S.date}`,{reqs:{[id]:{closed:true}}});refresh()}}
+});
+$('akList').addEventListener('change',e=>{const id=e.target.dataset.pick;if(!id)return;ak.items=e.target.checked?[...new Set([...ak.items,id])]:ak.items.filter(i=>i!==id);renderAskItems()});
+$('akFind').addEventListener('input',renderAskItems);
+async function whoSearch(){if(!user)return;const q=$('akWho').value.trim();const hits=(await user.search(q)).filter(h=>!h.isMe&&h.name);const known=new Set(knownPeople());$('akHits').innerHTML=hits.filter(h=>!known.has(h.id)).map(h=>pp(h.id,h.name)).join('');paintNames($('akHits'))}
+$('akWho').addEventListener('input',whoSearch);$('akWho').addEventListener('focus',whoSearch);
+$('akClose').addEventListener('click',()=>$('ask').close());
+$('akSend').addEventListener('click',()=>{if(!ak.items.length)return;sendAsk(ak.to,ak.items.slice(),$('akNote').value.trim().slice(0,120));$('ask').close();toast('Request sent',ak.to?'They will get an alert.':'Everyone with the list open gets an alert.')});
+
+/* ---------- shared data ---------- */
+function subDay(){
+ unsubs.forEach(u=>u());unsubs=[];S.day={};S.feed={};S.reqs={};
+ if(!db){refresh();renderFeed();return}
+ let live=false;const t=setTimeout(()=>{if(!live)note("Can't reach the shared list yet. Counts you enter will save once the connection is back.")},10000);
+ const ok=s=>{if(!s.metadata.fromCache&&!live){live=true;clearTimeout(t);note('')}};
+ const err=e=>{clearTimeout(t);note(e?.code==='revoked'?'This list is no longer connected. Reopen it to keep saving.':"Couldn't load the shared list.")};
+ const date=S.date;
+ for(const st of STATIONS){
+  const path=`days/${date}/stations/${st.id}`;
+  unsubs.push(db.doc(path).onSnapshot(s=>{ok(s);if(date!==S.date)return;if(s.exists)known[path]=true;S.day[st.id]=s.exists?s.data():{};refresh()},err));
+ }
+ const fp=`days/${date}`;
+ unsubs.push(db.doc(fp).onSnapshot(s=>{ok(s);if(date!==S.date)return;if(s.exists)known[fp]=true;S.reqs=s.exists?(s.data().reqs||{}):{};onFeed(s.exists?(s.data().feed||{}):{})},err));
+}
+/* ---------- Firebase connection (web version) ---------- */
+const FBV='10.12.2',PEOPLE={};
+let FB=null,fs=null,auth=null,role='cook';
+async function loadFirebase(){
+ if(window.__FB)return window.__FB; // test hook
+ const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
+ const [app,store,au]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js'),import(base+'firebase-auth.js')]);
+ return Object.assign({},app,store,au);
+}
+const mapE=e=>({code:e?.code==='permission-denied'?'invalid_argument':e?.code==='unavailable'?'unavailable':e?.code==='resource-exhausted'?'quota_exceeded':(e?.code||'unknown'),message:e?.message||''});
+const mkSnap=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:{fromCache:!!s.metadata?.fromCache,hasPendingWrites:!!s.metadata?.hasPendingWrites}});
+function makeDb(){
+ return {
+  doc:p=>{const r=FB.doc(fs,p);return{
+   get:async()=>{try{return mkSnap(await FB.getDoc(r))}catch(e){throw mapE(e)}},
+   set:async d=>{try{await FB.setDoc(r,d)}catch(e){throw mapE(e)}},
+   update:async d=>{try{await FB.setDoc(r,d,{merge:true})}catch(e){throw mapE(e)}},
+   onSnapshot:(n,er)=>FB.onSnapshot(r,{includeMetadataChanges:true},s=>n(mkSnap(s)),e=>er&&er(mapE(e)))}},
+  collection:p=>({onSnapshot:(n,er)=>FB.onSnapshot(FB.collection(fs,p),q=>n({docs:q.docs.map(mkSnap),metadata:q.metadata}),e=>er&&er(mapE(e)))})
+ };
+}
+function makeUser(uid){
+ const prof=i=>({id:i,name:PEOPLE[i]?.name||'',isMe:i===uid});
+ return {id:async()=>uid,canEdit:async()=>role==='manager',can:async()=>true,me:async()=>Object.assign(prof(uid),{isOwner:false,canEdit:role==='manager'}),
+  profiles:async ids=>Object.fromEntries([].concat(ids).map(i=>[i,prof(i)])),
+  search:async q=>Object.keys(PEOPLE).filter(i=>(PEOPLE[i].name||'').toLowerCase().includes(String(q).toLowerCase())).slice(0,8).map(prof)};
+}
+async function connect(){
+ const cfg=window.FIREBASE_CONFIG;
+ if(!cfg||!cfg.apiKey||/PASTE/.test(cfg.apiKey)){note('Setup needed: paste your Firebase settings into firebase-config.js. Until then, counts stay on this screen only.');return}
+ try{FB=await loadFirebase()}catch(e){note("Couldn't load the database. Check the internet connection and reload.");return}
+ const app=FB.initializeApp(cfg);fs=FB.getFirestore(app);auth=FB.getAuth(app);
+ FB.onAuthStateChanged(auth,async u=>{
+  if(!u){try{await FB.signInAnonymously(auth)}catch(e){note("Couldn't sign in: turn on Anonymous sign-in in Firebase Authentication.")}return}
+  const m=await FB.getDoc(FB.doc(fs,'members/'+u.uid)).catch(()=>null);
+  if(m&&m.exists()){role=m.data().role||'cook';startShared(u.uid)}else showJoin(u.uid);
+ });
+}
+function showJoin(uid){
+ const d=$('join');d.addEventListener('cancel',e=>e.preventDefault());
+ $('jMgr').onchange=e=>{$('jMgrF').hidden=!e.target.checked};
+ $('jForm').onsubmit=async e=>{
+  e.preventDefault();const name=$('jName').value.trim().slice(0,30),pin=$('jPin').value.trim(),mgr=$('jMgr').checked;
+  if(!name){$('jMsg').textContent='Add your name.';return}
+  $('jGo').disabled=true;$('jMsg').textContent='Checking…';
+  const mem={pin,role:mgr?'manager':'cook',at:Date.now()};if(mgr)mem.mpin=$('jMpin').value.trim();
+  try{await FB.setDoc(FB.doc(fs,'members/'+uid),mem)}
+  catch(err){$('jGo').disabled=false;$('jMsg').textContent=mgr?'That kitchen PIN or manager PIN is wrong.':'That PIN is wrong. Ask your manager.';return}
+  await FB.setDoc(FB.doc(fs,'people/'+uid),{name}).catch(()=>{});
+  role=mem.role;d.close();startShared(uid);
+ };
+ if(!d.open)d.showModal();
+}
+let started=false;
+async function startShared(uid){
+ if(started)return;started=true;
+ db=makeDb();user=makeUser(uid);S.me=uid;S.canEdit=role==='manager';
+ $('switchUser').hidden=false;
+ db.collection('people').onSnapshot(s=>{for(const k in PEOPLE)delete PEOPLE[k];s.docs.forEach(d=>PEOPLE[d.id]=d.data());$('who').textContent=PEOPLE[uid]?.name?`Signed in as ${PEOPLE[uid].name}${role==='manager'?' (manager)':''}`:'';refresh();renderFeed()},()=>{});
+ db.collection('items').onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data();known['items/'+d.id]=true});S.items=m;refresh();if(openId&&$('dlg').open&&!draft)renderDialog()},()=>{});
+ subDay();renderHeader();
+}
+
+$('switchUser').addEventListener('click',async()=>{if(!auth)return;$('switchUser').textContent='Signing out…';await FB.signOut(auth);location.reload()});
+function start(data){
+ data=data||{};
+ const h=location.hash.slice(1);
+ S.st=STN[h]?h:STN[data.st]?data.st:'pantry';
+ if(data.date&&/^\d{4}-\d{2}-\d{2}$/.test(data.date))S.date=data.date;
+ renderTabs();renderList();renderFeed();
+ if(matchMedia('(max-width:979px)').matches){$('dFeed').open=false;$('dRec').open=false;$('dAsk').open=false}
+ if(data.open&&IT[data.open]){draft=data.draft||null;openItem(data.open,true)}
+ connect();
+}
+window.claude?.hot?.snapshot?.(()=>({st:S.st,date:S.date,open:openId,draft}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
