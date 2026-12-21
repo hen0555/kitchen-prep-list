@@ -179,6 +179,21 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
 .toast.ur{border-left-color:var(--hl)}
 .toast b{display:block;font:700 18px "Barlow Condensed"}
 @keyframes tin{from{transform:translateY(12px);opacity:0}}
+.srch{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--ln);box-shadow:0 6px 16px #0000001a;padding:10px 0}
+.sq{display:flex;align-items:center;gap:8px;border:2px solid var(--mar);border-radius:12px;padding:0 4px 0 12px;background:var(--bg);color:var(--mute)}
+.sq input{flex:1;min-width:0;border:0;background:none;font-size:17px;min-height:46px;color:var(--ink);outline:none}
+.sq input::-webkit-search-cancel-button{display:none}
+.qx{border:0;background:var(--mar);color:#fff;border-radius:9px;min-height:38px;padding:0 14px;font-weight:600}
+.qf{margin-top:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.qf::-webkit-scrollbar{display:none}
+.qf .chip{flex:none}
+.chip.on{background:var(--mar);border-color:var(--mar);color:#fff}
+.nm .wh{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mar)}
+.nm .t .hit{font-weight:inherit;background:var(--hl);color:var(--on);border-radius:3px;padding:0 1px}
+.srs>header .ss{margin-left:auto}
+.nores{padding:24px 4px;color:var(--mute);font-size:17px}
+#searchBtn[aria-expanded=true]{background:#fff;color:var(--mar)}
+.searching #askTop,.searching .legend{display:none}
+@media(max-width:979px){.searching .side{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:600px){.dn{margin-left:0;width:100%}.dn b{min-width:0;flex:1;font-size:19px}}
 @media(max-width:979px){.side{order:-1}}
@@ -234,11 +249,20 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
     <b id="dlabel">Today</b>
     <button type="button" id="next" aria-label="Next day">›</button>
     <button type="button" id="today" class="today">Today</button>
+    <button type="button" id="searchBtn" class="ib" aria-label="Search items" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
     <button type="button" id="bell" class="ib bell" aria-label="Team activity"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><i id="unread">0</i></button>
    </div>
   </div>
   <div class="bar" aria-hidden="true" style="margin-top:4px"><i id="allbar"></i></div>
   <div class="tabs scroll" id="tabs" role="tablist" aria-label="Stations"></div>
+ </div>
+</div>
+<div class="srch" id="srch" hidden>
+ <div class="in">
+  <div class="sq"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" placeholder="Search every station" autocomplete="off" enterkeyhint="search" aria-label="Search items"><button type="button" id="qClose" class="qx">Done</button></div>
+  <div class="chips qf" id="qf" role="group" aria-label="Show">
+   <button type="button" class="chip on" data-qf="all">All</button><button type="button" class="chip" data-qf="prep">To prep</button><button type="button" class="chip" data-qf="done">Prepped</button><button type="button" class="chip" data-qf="mine">Prepped by me</button><button type="button" class="chip" data-qf="uncounted">Not counted</button>
+  </div>
  </div>
 </div>
 <div class="note" id="note"></div>
@@ -534,6 +558,66 @@ function maybeAutoComplete(it){
  if(!secDone(sec.key)&&secStats(sec).ready)markSection(sec.key,true);
 }
 
+/* ---------- search ---------- */
+const SQ={on:false,q:'',f:'all',ids:[]};
+const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const searching=()=>SQ.on&&(SQ.q.trim()!==''||SQ.f!=='all');
+const QF={all:()=>true,prep:it=>status(it)==='prep',done:it=>status(it)==='done',mine:it=>{const c=countOf(it);return !!c.done&&c.doneBy===S.me},uncounted:it=>status(it)==='uncounted'};
+const QFN={all:'',prep:'to prep',done:'prepped',mine:'prepped by you',uncounted:'not counted'};
+function findItems(){
+ const words=norm(SQ.q).split(' ').filter(Boolean);
+ const hits=[];
+ for(const it of ITEMS){
+  if(!QF[SQ.f](it))continue;
+  if(!words.length){hits.push([0,it]);continue}
+  const nm=norm(it.name),all=nm+' '+norm(it.secName)+' '+norm(STN[it.st].name);
+  if(!words.every(w=>all.includes(w)))continue;
+  const inName=words.every(w=>nm.includes(w));
+  const sc=!inName?(words.every(w=>(nm+' '+norm(it.secName)).includes(w))?5:9):nm.startsWith(words[0])?0:nm.split(' ').some(x=>x.startsWith(words[0]))?1:2;
+  hits.push([sc,it]);
+ }
+ const named=hits.filter(h=>h[0]<9);
+ return (named.length?named:hits).sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+}
+function markHits(name){
+ const words=norm(SQ.q).split(' ').filter(Boolean);if(!words.length)return esc(name);
+ let out='',i=0;const low=name.toLowerCase();
+ while(i<name.length){let len=0;for(const w of words){if(low.startsWith(w,i)&&w.length>len)len=w.length}
+  if(len){out+=`<b class="hit">${esc(name.slice(i,i+len))}</b>`;i+=len}else{out+=esc(name[i]);i++}}
+ return out;
+}
+function searchSub(){const n=SQ.ids.length;return `${n} item${n===1?'':'s'}${QFN[SQ.f]?' '+QFN[SQ.f]:''} · every station`}
+function renderSearch(){
+ const items=findItems();SQ.ids=items.map(i=>i.id);
+ $('sttitle').textContent=SQ.q.trim()?`Results for “${SQ.q.trim()}”`:'Search';
+ document.body.classList.add('searching');
+ document.querySelectorAll('#tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected','false'));
+ if(!items.length){document.querySelector('.colh').hidden=true;$('list').innerHTML=`<p class="nores">Nothing ${QFN[SQ.f]?QFN[SQ.f]+' ':''}matches${SQ.q.trim()?` “${esc(SQ.q.trim())}”`:''}. Check the spelling or tap All.</p>`;refresh();return}
+ document.querySelector('.colh').hidden=false;
+ const by={};for(const it of items)(by[it.st]=by[it.st]||[]).push(it);
+ const order=SQ.q.trim()?[...new Set(items.map(i=>i.st))]:STATIONS.map(s=>s.id).filter(id=>by[id]);
+ $('list').innerHTML=order.map(st=>`<section class="sec srs"><header><h3>${esc(STN[st].name)}</h3><span class="ss">${by[st].length} found</span></header><div class="rows">${by[st].map(it=>rowH(it).replace(`<span class="t">${esc(it.name)}</span>`,`<span class="wh">${esc(it.secName)}</span><span class="t">${markHits(it.name)}</span>`)).join('')}</div></section>`).join('');
+ refresh();
+}
+const toResults=()=>{const t=document.querySelector('.top').offsetHeight;if(scrollY>t+4||scrollY<t-4)scrollTo({top:t})};
+function openSearch(){
+ SQ.on=true;$('srch').hidden=false;$('searchBtn').setAttribute('aria-expanded','true');
+ const q=$('q');q.focus();q.select();if(searching())renderList();toResults();
+}
+function closeSearch(render=true){
+ if(!SQ.on)return;SQ.on=false;SQ.q='';SQ.f='all';$('q').value='';
+ document.querySelectorAll('#qf .chip').forEach(c=>c.classList.toggle('on',c.dataset.qf==='all'));
+ $('srch').hidden=true;$('searchBtn').setAttribute('aria-expanded','false');
+ if(render){renderList();scrollTo({top:0})}
+}
+$('searchBtn').addEventListener('click',()=>SQ.on?closeSearch():openSearch());
+$('qClose').addEventListener('click',()=>closeSearch());
+let qT=0;
+$('q').addEventListener('input',e=>{SQ.q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{renderList();toResults()},120)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Escape'){closeSearch()}if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('qf').addEventListener('click',e=>{const c=e.target.closest('[data-qf]');if(!c)return;SQ.f=c.dataset.qf;document.querySelectorAll('#qf .chip').forEach(x=>x.classList.toggle('on',x===c));renderList();toResults()});
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!document.querySelector('dialog[open]')){e.preventDefault();openSearch()}});
+
 /* ---------- rendering ---------- */
 const rowH=it=>`<div class="row" data-id="${it.id}">
 <button class="nm" type="button" data-open="${it.id}"><span class="t">${esc(it.name)}</span><span class="m">${esc(it.shelf)} · ${esc(it.storage)}<span class="nt"></span></span><span class="by"></span></button>
@@ -547,6 +631,8 @@ function renderTabs(){
  $('tabs').innerHTML=STATIONS.map(s=>`<button type="button" role="tab" data-st="${s.id}" aria-selected="${s.id===S.st}"><b>${esc(s.name)}</b><small data-tl="${s.id}"></small><div class="bar"><i data-tb="${s.id}"></i></div></button>`).join('');
 }
 function renderList(){
+ if(searching())return renderSearch();
+ document.body.classList.remove('searching');document.querySelector('.colh').hidden=false;
  const st=STN[S.st];
  $('sttitle').textContent=st.name;
  $('list').innerHTML=st.secs.map(sec=>`<section class="sec" data-sec="${sec.key}"><header><h3>${esc(sec.name)}</h3><span class="ss"></span><button type="button" class="mk" data-mark="${sec.key}"></button></header><div class="rows">${sec.items.map(rowH).join('')}</div></section>`).join('');
@@ -591,7 +677,7 @@ function refresh(){
  if(rq)return;
  rq=requestAnimationFrame(()=>{rq=0;
   document.querySelectorAll('#list .row').forEach(el=>upRow(el,IT[el.dataset.id]));
-  document.querySelectorAll('#list .sec').forEach(el=>upSec(el,SEC[el.dataset.sec]));
+  document.querySelectorAll('#list .sec[data-sec]').forEach(el=>upSec(el,SEC[el.dataset.sec]));
   let tot=0,res=0;
   for(const s of STATIONS){const x=stStats(s.id);tot+=x.total;res+=x.res;
    const tl=document.querySelector(`[data-tl="${s.id}"]`),tb=document.querySelector(`[data-tb="${s.id}"]`);
@@ -600,7 +686,7 @@ function refresh(){
   }
   $('allbar').style.width=Math.round(tot?res/tot*100:0)+'%';
   const me=stStats(S.st);
-  $('stsub').textContent=`${STN[S.st].sheet} · ${me.res} of ${me.total} ready · ${Math.round(me.pct*100)}%`;
+  $('stsub').textContent=searching()?searchSub():`${STN[S.st].sheet} · ${me.res} of ${me.total} ready · ${Math.round(me.pct*100)}%`;
   renderHeader();renderRecs();renderAsks();paintNames(document.body);
   if(openId&&$('dlg').open)upDialogToday();
  });
@@ -924,7 +1010,7 @@ document.addEventListener('click',e=>{
 });
 $('bell').addEventListener('click',()=>{S.unread=0;upBell();const f=$('dFeed');f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'})});
 $('chime').addEventListener('change',e=>{try{localStorage.setItem('prep.chime',e.target.checked?'1':'0')}catch(x){}});
-function goStation(id){if(!STN[id])return;S.st=id;if(location.hash!=='#'+id)location.hash=id;renderList();scrollTo({top:0,behavior:'smooth'})}
+function goStation(id){if(!STN[id])return;closeSearch(false);S.st=id;if(location.hash!=='#'+id)location.hash=id;renderList();scrollTo({top:0,behavior:'smooth'})}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(STN[h]&&h!==S.st){S.st=h;renderList()}});
 function shift(n){const d=parseDate(S.date);d.setDate(d.getDate()+n);S.date=localDate(d);subDay();renderList()}
 $('prev').addEventListener('click',()=>shift(-1));
