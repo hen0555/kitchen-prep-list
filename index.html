@@ -795,7 +795,7 @@ let draft=null;
 const RECIPE_TEMPLATE='Makes: 2 qt\nIngredients:\n2 cups mayonnaise\n1/4 cup sriracha\n1 tbsp sugar\nSteps:\n1. Whisk until smooth.\n2. Label, date and refrigerate.';
 function openItem(id,keepDraft){
  const it=IT[id];if(!it)return;openId=id;
- if(!keepDraft)draft=null;
+ if(!keepDraft){draft=null;rScale={id:null}}
  $('dTitle').textContent=it.name;
  $('dMeta').textContent=`${STN[it.st].name} · ${it.secName} · keeps ${it.shelf.toLowerCase()} · ${it.storage} · counted in ${it.unit.toLowerCase()}`;
  renderDialog();
@@ -838,7 +838,7 @@ function paintRecipe(keepFocus){
  if(had){const n=$('scCustom');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}
 }
 function upDialogToday(){
- if(rScale.auto)paintRecipe();
+ if(!rScale.picked)paintRecipe();
  const el=$('dToday');if(!el)return;const it=IT[openId],c=countOf(it),n=needOf(it);
  el.innerHTML=`<div><span class="num">${fmt(parOf(it))}</span><small>par today</small></div><div><span class="num">${fmt(c.oh)}</span><small>on hand</small></div><div><span class="num">${n==null?'–':fmt(n)}</span><small>to prep (${esc(it.unit.toLowerCase())})</small></div>`;
 }
@@ -919,16 +919,18 @@ function volStr(t,oi,sub){
   return `${rs} ${c}`;
  }
 }
+const dec=v=>String(Math.round(v*100)/100);
 function amountStr(q,u){
  if(!u)return fracStr(q);
  if(u.c==='g'||u.c==='kg'){const g=q*u.f;return g>=1000?`${Math.round(g/10)/100} kg`:`${g>=100?Math.round(g/5)*5:Math.round(g)} g`}
  if(u.c==='ml'||u.c==='L'){const ml=q*u.f/UNITS.ml.f;return ml>=1000?`${Math.round(ml/10)/100} L`:`${Math.round(ml)} ml`}
  if(u.k==='vol'&&VOL.includes(u.c))return volStr(q*u.f,VOL.indexOf(u.c));
- if(u.k==='wt'){const oz=q*u.f/UNITS.oz.f;if(oz>=16&&nice(oz/16))return `${fracStr(oz/16)} lb`;return `${fracStr(oz)} oz`}
+ if(u.k==='wt'){const oz=q*u.f/UNITS.oz.f;if(oz>=16&&nice(oz/16))return `${dec(oz/16)} lb`;return `${dec(oz)} oz`}
+ if(u.c==='fl oz')return `${dec(q)} fl oz`;
  return `${fracStr(q)} ${u.c}`;
 }
 const cups=s=>s.replace(/(?<![\d/])(\d+)(?: (\d)\/(\d))? cup\b/g,(m,w,a,b)=>+w+(a?a/b:0)>1?m+'s':m);
-const asWritten=(q,u)=>u?(u.c==='g'||u.c==='kg'||u.c==='ml'||u.c==='L'?`${Math.round(q*100)/100} ${u.c}`:`${fracStr(q)} ${u.c}`):fracStr(q);
+const asWritten=(q,u)=>u?(u.k==='wt'||u.c==='fl oz'||u.c==='ml'||u.c==='L'?`${dec(q)} ${u.c}`:`${fracStr(q)} ${u.c}`):fracStr(q);
 function scaledAmt(l,f){return cups(scaledAmt0(l,f))}
 function scaledAmt0(l,f){
  if(Math.abs(f-1)<1e-9)return l.q2==null?asWritten(l.q,l.unit):`${asWritten(l.q,null)}–${asWritten(l.q2,l.unit)}`;
@@ -943,8 +945,7 @@ function recipeHtml(it,text){
  const R=parseRecipe(text);
  if(!R.n)return `<pre class="recipe">${esc(text)}</pre>`;
  const af=autoFactor(it,R);
- if(rScale.id!==it.id)rScale={id:it.id,f:af||R.usual||1,auto:!!af};
- else if(rScale.auto)af?rScale.f=af:(rScale.auto=false);
+ if(rScale.id!==it.id||!rScale.picked)rScale={id:it.id,f:af||R.usual||1,auto:!!af,picked:false};
  const f=rScale.f,mk=R.makes;
  const mks=mk?(mk.q?scaledAmt(mk,f)+(mk.unit&&mk.rest?' '+mk.rest:mk.unit?'':' '+mk.rest):mk.raw):'';
  let h=`<div class="scale"><div class="sc-top">${mk?`Makes <b>${esc(mks)}</b>`:'<b>Scale this recipe</b>'}<span class="sc-x">${xStr(f)}× recipe</span></div>
@@ -965,7 +966,7 @@ $('dBody').addEventListener('click',async e=>{
  const t=e.target.closest('button');if(!t)return;
  const it=IT[openId];
  if(t.dataset.st){$('dlg').close();goStation(t.dataset.st);return}
- if(t.dataset.scale){rScale=t.dataset.scale==='auto'?{id:it.id,f:rScale.f,auto:true}:{id:it.id,f:+t.dataset.scale,auto:false};paintRecipe();return}
+ if(t.dataset.scale){rScale=t.dataset.scale==='auto'?{id:null}:{id:it.id,f:+t.dataset.scale,auto:false,picked:true};paintRecipe();return}
  if(t.id==='dSaveDay'){setCount(it,{prep:num($('dPrep').value),note:$('dNote').value.trim().slice(0,80)});refresh();toast('Saved',it.name)}
  if(t.id==='dUrgent'){event({t:'urgent',item:it.id,st:it.st});toast('Flagged urgent','Everyone with the list open gets an alert.',true)}
  if(t.id==='eStart'){const d=S.items[it.id]||{};draft={recipe:recipeOf(it.id),link:d.link||'',par:[0,1,2,3,4,5,6].map(k=>fmt(parOf(it,k)))};renderDialog()}
@@ -986,7 +987,7 @@ $('dBody').addEventListener('click',async e=>{
   saveItem(it.id,obj);draft=null;renderDialog();toast('Recipe saved',it.name);
  }
 });
-$('dBody').addEventListener('input',e=>{if(e.target.id==='scCustom'){const v=num(e.target.value);if(v&&v>0&&v<=100){rScale={id:openId,f:v,auto:false};paintRecipe(true)}return}if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
+$('dBody').addEventListener('input',e=>{if(e.target.id==='scCustom'){const v=num(e.target.value);if(v&&v>0&&v<=100){rScale={id:openId,f:v,auto:false,picked:true};paintRecipe(true)}return}if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
 function saveItem(id,obj){S.items=Object.assign({},S.items,{[id]:Object.assign({},S.items[id]||{},obj)});patch(`items/${id}`,obj);refresh()}
 $('dClose').addEventListener('click',()=>$('dlg').close());
 
