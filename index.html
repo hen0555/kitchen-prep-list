@@ -242,7 +242,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
   <div class="hd">
    <div>
     <h1>Prep list</h1>
-    <div class="sub"><span id="who">Count it, prep it, check it off.</span> <button type="button" id="switchUser" class="dis" style="color:#f3d9db" hidden>Switch user</button></div>
+    <div class="sub"><span id="who">Count it, prep it, check it off.</span> <button type="button" id="switchUser" class="dis" style="color:#f3d9db" hidden>Switch user</button> <button type="button" id="impBtn" class="dis" style="color:#f3d9db" hidden>Import recipes</button></div>
    </div>
    <div class="dn">
     <button type="button" id="prev" aria-label="Previous day">‹</button>
@@ -318,6 +318,15 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
   <div class="picks" id="akList"></div>
   <div class="fld"><span>Note (optional)</span><input id="akNote" maxlength="120" placeholder="Need it before the dinner rush"></div>
   <div class="btns"><button type="button" class="btn pri" id="akSend" disabled>Send request</button></div>
+ </div>
+</dialog>
+
+<dialog id="imp" aria-labelledby="imTitle">
+ <div class="dh"><h2 id="imTitle">Import recipes</h2><div class="m">Saved behind your kitchen PIN. Only people who joined can read them.</div><button type="button" class="ib x" id="imClose" aria-label="Close">✕</button></div>
+ <div class="db">
+  <div class="fld"><span>Paste one or more recipes. Start each with its item name, like === Chili Jam ===</span><textarea id="imText"></textarea></div>
+  <div id="imPrev" aria-live="polite"></div>
+  <div class="btns"><button type="button" class="btn pri" id="imSave" disabled>Save recipes</button></div>
  </div>
 </dialog>
 
@@ -838,7 +847,7 @@ const recipeOf=id=>S.items[id]?.recipe||(window.RECIPES||{})[id]||'';
 /* ---------- recipe scaling ---------- */
 const FR={'½':1/2,'¼':1/4,'¾':3/4,'⅓':1/3,'⅔':2/3,'⅛':1/8,'⅜':3/8,'⅝':5/8,'⅞':7/8};
 const UNITS=(()=>{const u={},add=(names,k,f,c)=>names.split(' ').forEach(n=>u[n]={k,f,c});
- add('tsp tsps teaspoon teaspoons t','vol',1,'tsp');add('tbsp tbsps tbs tbl tablespoon tablespoons T','vol',3,'tbsp');
+ add('tsp tsps teaspoon teaspoons t','vol',1,'tsp');add('tbsp tbsps tb tbs tbl tablespoon tablespoons T','vol',3,'tbsp');
  add('floz','vol',6,'fl oz');add('cup cups c','vol',48,'cup');add('pt pts pint pints','vol',96,'pt');
  add('qt qts quart quarts','vol',192,'qt');add('gal gals gallon gallons','vol',768,'gal');
  add('ml milliliter milliliters','vol',0.202884,'ml');add('l liter liters litre litres','vol',202.884,'L');
@@ -862,16 +871,17 @@ function readQty(s){
 }
 const HEAD=/^\s*(ingredients?|steps?|method|directions?|procedure|instructions?|notes?)\s*:?\s*$/i;
 function parseRecipe(text){
- const out=[];let makes=null,mode='auto';
+ const out=[];let makes=null,usual=null,mode='auto';
  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
   const ln=raw.trim();if(!ln){out.push({blank:true});continue}
   const mk=/^(makes|yields?|batch size)\s*:?\s*(.+)$/i.exec(ln);
   if(mk&&!makes){makes=Object.assign({raw:mk[2]},readQty(mk[2])||{});continue}
+  const ub=/^usual batch\s*:?\s*(\d+(?:\.\d+)?)\s*[x×]?$/i.exec(ln);if(ub){usual=+ub[1]||null;continue}
   const h=HEAD.exec(ln);if(h){mode=/ingredient/i.test(h[1])?'ing':'text';out.push({head:ln.replace(/:\s*$/,'')});continue}
   if(mode!=='text'&&!/^\d+\s*[.)]\s/.test(ln)){const q=readQty(ln);if(q&&q.q>0&&(q.unit||q.rest)){out.push(Object.assign({ing:true},q));continue}}
   out.push({text:ln});
  }
- return {makes,lines:out,n:out.filter(l=>l.ing).length};
+ return {makes,usual,lines:out,n:out.filter(l=>l.ing).length};
 }
 const unitKey=s=>String(s||'').toLowerCase().replace(/\./g,'').replace(/\s+/g,' ').trim().replace(/s$/,'');
 const itemUnit=it=>{const w=unitKey(it.unit);return w==='fl oz'?UNITS.floz:unitOf(w)||unitOf(w+'s')};
@@ -933,7 +943,7 @@ function recipeHtml(it,text){
  const R=parseRecipe(text);
  if(!R.n)return `<pre class="recipe">${esc(text)}</pre>`;
  const af=autoFactor(it,R);
- if(rScale.id!==it.id)rScale={id:it.id,f:af||1,auto:!!af};
+ if(rScale.id!==it.id)rScale={id:it.id,f:af||R.usual||1,auto:!!af};
  else if(rScale.auto)af?rScale.f=af:(rScale.auto=false);
  const f=rScale.f,mk=R.makes;
  const mks=mk?(mk.q?scaledAmt(mk,f)+(mk.unit&&mk.rest?' '+mk.rest:mk.unit?'':' '+mk.rest):mk.raw):'';
@@ -979,6 +989,26 @@ $('dBody').addEventListener('click',async e=>{
 $('dBody').addEventListener('input',e=>{if(e.target.id==='scCustom'){const v=num(e.target.value);if(v&&v>0&&v<=100){rScale={id:openId,f:v,auto:false};paintRecipe(true)}return}if(!draft)return;if(e.target.id==='eRecipe')draft.recipe=e.target.value;if(e.target.id==='eLink')draft.link=e.target.value;const m=/^eP(\d)$/.exec(e.target.id);if(m)draft.par[+m[1]]=e.target.value});
 function saveItem(id,obj){S.items=Object.assign({},S.items,{[id]:Object.assign({},S.items[id]||{},obj)});patch(`items/${id}`,obj);refresh()}
 $('dClose').addEventListener('click',()=>$('dlg').close());
+
+/* ---------- recipe import (managers) ---------- */
+function readImport(text){
+ const parts=String(text||'').replace(/\r/g,'').split(/^[ \t]*={3,}[ \t]*(.+?)[ \t]*={3,}[ \t]*$/m),ok=[],bad=[];
+ for(let i=1;i<parts.length;i+=2){const it=IT[slug(parts[i])],body=(parts[i+1]||'').trim();if(it&&body)ok.push({it,body:body.slice(0,20000)});else bad.push(parts[i]+(it?' (empty)':' (no item with that name)'))}
+ return {ok,bad};
+}
+function paintImport(){
+ const r=readImport($('imText').value),n=r.ok.length;
+ $('imSave').disabled=!n;$('imSave').textContent=n?`Save ${n} recipe${n===1?'':'s'}`:'Save recipes';
+ $('imPrev').innerHTML=r.ok.map(x=>`<p><b>${esc(x.it.name)}</b> <span class="muted">${parseRecipe(x.body).n} ingredients${recipeOf(x.it.id)?' · replaces the saved recipe':''}</span></p>`).join('')+r.bad.map(b=>`<p class="muted">Skipped: ${esc(b)}</p>`).join('')+(!n&&!r.bad.length&&$('imText').value.trim()?'<p class="muted">No item name found. The first line should look like === Chili Jam ===</p>':'');
+}
+$('impBtn').addEventListener('click',()=>{$('imText').value='';paintImport();$('imp').showModal()});
+$('imClose').addEventListener('click',()=>$('imp').close());
+$('imText').addEventListener('input',paintImport);
+$('imSave').addEventListener('click',()=>{
+ if(!S.canEdit)return;const {ok}=readImport($('imText').value);if(!ok.length)return;
+ ok.forEach(x=>saveItem(x.it.id,{recipe:x.body}));$('imp').close();
+ toast(`${ok.length} recipe${ok.length===1?'':'s'} imported`,ok.map(x=>x.it.name).join(', ').slice(0,120));
+});
 $('dlg').addEventListener('close',()=>{openId=null;draft=null});
 
 /* ---------- list events ---------- */
@@ -1160,7 +1190,7 @@ let started=false;
 async function startShared(uid){
  if(started)return;started=true;
  db=makeDb();user=makeUser(uid);S.me=uid;S.canEdit=role==='manager';
- $('switchUser').hidden=false;
+ $('switchUser').hidden=false;$('impBtn').hidden=!S.canEdit;
  db.collection('people').onSnapshot(s=>{for(const k in PEOPLE)delete PEOPLE[k];s.docs.forEach(d=>PEOPLE[d.id]=d.data());$('who').textContent=PEOPLE[uid]?.name?`Signed in as ${PEOPLE[uid].name}${role==='manager'?' (manager)':''}`:'';refresh();renderFeed()},()=>{});
  db.collection('items').onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data();known['items/'+d.id]=true});S.items=m;refresh();if(openId&&$('dlg').open&&!draft)renderDialog()},()=>{});
  subDay();renderHeader();
