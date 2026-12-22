@@ -93,6 +93,10 @@ mark{background:none;color:inherit;padding:0 .18em;border-radius:3px}
 .chk svg{width:24px;height:24px;fill:none;stroke:transparent;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .chk[aria-pressed=true]{background:var(--pk);border-color:var(--pk)}
 .chk[aria-pressed=true] svg{stroke:var(--on)}
+.row.al .chk{background:var(--mar);border-color:var(--mar)}.row.al .chk svg{stroke:#fff}
+.row.al mark{background:none!important;color:var(--mute)!important}.row.al .nm .t{text-decoration-color:var(--mar)}
+.lg-a{font-style:normal;background:var(--mar);color:#fff;border-radius:5px;padding:0 5px}
+.alr{grid-column:1/-1;justify-self:end;border:1px solid var(--ln);background:var(--sf);border-radius:999px;min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
 @media(max-width:560px){
  .colh{display:none}
  .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 50px;grid-template-areas:"n n n n" "p o d c";row-gap:4px}
@@ -270,7 +274,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:360px}
  <div class="lay">
   <main>
    <div class="sthd"><h2 id="sttitle">Station</h2><span id="stsub"></span><button type="button" class="askb" data-ask="" id="askTop">Ask a teammate</button></div>
-   <div class="legend"><span><mark class="lg-y">2</mark> to prep</span><span><mark class="lg-p">2</mark> prepped</span><span>Tap an item for its recipe and video. A dot means one is saved.</span></div>
+   <div class="legend"><span><mark class="lg-y">2</mark> to prep</span><span><mark class="lg-p">2</mark> prepped</span><span><i class="lg-a">✓</i> already prepped</span><span>Tap an item for its recipe and video. A dot means one is saved.</span></div>
    <div class="colh"><span>Item</span><span>Par</span><span>On hand</span><span>Prep</span><span>Done</span></div>
    <div id="list"></div>
    <p class="sample">Pars were copied from the printed sheets for Wednesday to Tuesday; check them against the originals.</p>
@@ -571,7 +575,7 @@ function maybeAutoComplete(it){
 const SQ={on:false,q:'',f:'all',ids:[]};
 const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const searching=()=>SQ.on&&(SQ.q.trim()!==''||SQ.f!=='all');
-const QF={all:()=>true,prep:it=>status(it)==='prep',done:it=>status(it)==='done',mine:it=>{const c=countOf(it);return !!c.done&&c.doneBy===S.me},uncounted:it=>status(it)==='uncounted'};
+const QF={all:()=>true,prep:it=>status(it)==='prep',done:it=>status(it)==='done',mine:it=>{const c=countOf(it);return !!c.done&&!c.already&&c.doneBy===S.me},uncounted:it=>status(it)==='uncounted'};
 const QFN={all:'',prep:'to prep',done:'prepped',mine:'prepped by you',uncounted:'not counted'};
 function findItems(){
  const words=norm(SQ.q).split(' ').filter(Boolean);
@@ -634,6 +638,7 @@ const rowH=it=>`<div class="row" data-id="${it.id}">
 <div class="oh"><input id="oh-${it.id}" data-oh="${it.id}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="–" aria-label="On hand, ${esc(it.name)}"><small>on hand</small></div>
 <div class="need"><mark></mark><small>${esc(it.unit.toLowerCase())}</small></div>
 <button class="chk" type="button" data-done="${it.id}" aria-pressed="false" aria-label="${esc(it.name)} prepped"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+<button class="alr" type="button" data-alr="${it.id}" hidden></button>
 </div>`;
 
 function renderTabs(){
@@ -660,8 +665,10 @@ function upRow(el,it){
  inp.readOnly=S.readOnly;
  el.querySelector('mark').textContent=n==null?'–':fmt(n);
  el.querySelector('.chk').setAttribute('aria-pressed',String(!!c.done));
+ el.classList.toggle('al',!!(c.done&&c.already));
+ {const a=el.querySelector('.alr');a.hidden=!(c.done&&c.doneBy===S.me)||S.readOnly;a.textContent=c.already?'Change to: I prepped it':'Change to: Already prepped'}
  el.querySelector('.nt').textContent=(c.prep!=null&&c.prep!==''?' · prep set by hand':'')+(c.note?' · '+c.note:'');
- const by=el.querySelector('.by'),who=c.done&&c.doneBy?['prepped by',c.doneBy,c.doneAt]:c.ohBy&&c.oh!=null?[c.src==='scan'?'counted from photo by':'counted by',c.ohBy,c.ohAt]:c.by&&c.oh!=null?['counted by',c.by,c.at]:null;
+ const by=el.querySelector('.by'),who=c.done&&c.doneBy?[c.already?'already prepped · checked by':'prepped by',c.doneBy,c.doneAt]:c.ohBy&&c.oh!=null?[c.src==='scan'?'counted from photo by':'counted by',c.ohBy,c.ohAt]:c.by&&c.oh!=null?['counted by',c.by,c.at]:null;
  const key=who?who.join('|'):'';
  if(by.dataset.k!==key){by.dataset.k=key;by.textContent='';if(who){const u=document.createElement('span');u.dataset.uid=who[1]||'';u.textContent='someone';by.append(who[0]+' ',u,who[2]?' · '+tm(who[2]):'')}}
 }
@@ -1030,7 +1037,8 @@ $('list').addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const o=e.target.closest('[data-open]');if(o&&!o.closest('#dBody')){openItem(o.dataset.open);return}
  const d=e.target.closest('[data-done]');
- if(d){if(S.readOnly)return;const it=IT[d.dataset.done],c=countOf(it),on=!c.done;setCount(it,on?{done:true,doneBy:S.me,doneAt:Date.now()}:{done:false});refresh();if(on)maybeAutoComplete(it);return}
+ const al=e.target.closest('[data-alr]');if(al){if(S.readOnly)return;const it=IT[al.dataset.alr];setCount(it,{already:!countOf(it).already});refresh();return}
+ if(d){if(S.readOnly)return;const it=IT[d.dataset.done],c=countOf(it),on=!c.done;setCount(it,on?{done:true,already:false,doneBy:S.me,doneAt:Date.now()}:{done:false,already:false});refresh();if(on)maybeAutoComplete(it);return}
  const m=e.target.closest('[data-mark]');
  if(m){const key=m.dataset.mark;
   if(secDone(key)){markSection(key,false);return}
@@ -1067,7 +1075,7 @@ function renderAsks(){
  if(!h)h='<p class="empty">No requests right now. When a teammate asks you to prep something, it shows up here as a checklist.</p>';
  $('asks').innerHTML=h;
 }
-async function alertDone(uid,iid){let who='A teammate';if(user){const ps=await user.profiles([uid]);who=ps[uid]?.name||who}toast(`${who} prepped ${IT[iid].name}`,'You asked for it.');chime(false)}
+async function alertDone(uid,iid){let who='A teammate';if(user){const ps=await user.profiles([uid]);who=ps[uid]?.name||who}toast(`${who} checked off ${IT[iid].name}`,'You asked for it.');chime(false)}
 function sendAsk(to,items,note){
  if(S.readOnly)return;
  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
